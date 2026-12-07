@@ -4,9 +4,9 @@ A desktop oracle for consulting the YiJing (I Ching) — 易經, "The Book of Ch
 Cast a hexagram by coin or yarrow stalk, read it across three classic translations,
 and keep a private reading journal — all in one offline Linux application.
 
-**Version:** 1.1.0 — Monday 2 November 2026 (README revised Tuesday 10 November 2026)
+**Version:** 1.1.2 — Tuesday 8 December 2026
 **Flatpak ID:** `io.archerprojects.YiJingNavigatingChange`
-**Platform:** Linux (Flatpak) · X11 · x86_64
+**Platform:** Linux (Flatpak) · x86_64 · tested on X11; Wayland is enabled but not yet tested
 **Developer:** archerprojects — <archer.projects@proton.me> · GitHub [@archerprojects](https://github.com/archerprojects)
 **Licence:** GPL-3.0-or-later (see [`LICENSE`](LICENSE) and [Credits & Licensing](#credits--licensing))
 
@@ -29,20 +29,28 @@ network connection or any external service.
 - **Two casting methods.** Coin toss (the four line types fall 1, 3, 3 and 1 times in 8)
   and the older yarrow-stalk method, which weights them differently (Old Yin is rare — 1 in 16).
   The yarrow cast is animated stalk by stalk.
+  Each line is drawn from its own seed: the moment of the click (to the millisecond), the
+  pointer's position, and the question, purpose, mood and weather, hashed together with
+  SHA-256. This is a deliberate choice: the moment decides which cast arises, never the odds.
+  No two moments share a seed, and the same moment with the same question would give the
+  same cast.
 - **Manual cast entry.** Cast off-screen with real coins or stalks, then enter the
   six lines by hand — the reading flows through the same question form, readers,
   and journal entry as a live cast.
-- **Five reading sources.** Richard Wilhelm (tr. Cary F. Baynes), James Legge, and
-  Bradford Hatcher — plus the original Chinese text (中文) of the Zhouyi and the
-  Ten Wings (十翼) commentaries in Chinese with Legge's translation — switchable
-  per reading, with a full book reader panel.
+- **Five reading sources.** Richard Wilhelm (in our own English rendering of his
+  German), James Legge, and Bradford Hatcher — plus the original Chinese text (中文)
+  of the Zhouyi and the Ten Wings (十翼) commentaries in Chinese with Legge's
+  translation — switchable per reading, with a full book reader panel.
 - **Primary and relating hexagrams.** Moving lines and the resulting hexagram are
   shown side by side, with upper/lower trigram detail.
 - **Weighting (optional, experimental).** Off by default. When on, the moment shifts the
   odds of the four line types within fixed limits: the yin-yang cycle of time of day, season
   and moon sets the direction, and the asker's state (mood, sleep, light, body clock and other
   research-weighted inputs) sets the amount of change. Every weight sits in a lockable
-  Factor Weighting table, and each journal entry records what was used.
+  Factor Weighting table, and each journal entry records what was used. The research behind
+  each input shows its effect on mood, sleep and alertness; no study shows that any of them
+  changes how a cast falls. Linking your state to the odds is this app's choice, not a
+  scientific finding.
 - **Reading journal.** Per-profile entries capturing the question, purpose, mood,
   weather, moon phase, and the cast result.
 - **Trigram lookup and study.** Browse all 64 hexagrams and the eight trigrams.
@@ -73,10 +81,9 @@ changing to Hexagram 3 (屯 Zhūn, Difficulty):*
 The YiJing runs as a Flatpak. Two steps, each one command pasted into a terminal.
 
 > [!IMPORTANT]
-> **Install with the commands below. Don't use Software Manager or any other app store
-> or Flatpak manager.** They install it system-wide, and an older copy in your home
-> installation keeps starting instead. The commands use `--user`, which puts The YiJing
-> in your own home installation.
+> **Install with the commands below.** The YiJing installs system-wide, for every account
+> on the computer, so Flatpak managers list it and update it. Software Manager can't open
+> a `.flatpak` file. The commands use `sudo` and ask for your password.
 
 **1. The runtime (once per machine).** The YiJing needs the freedesktop 26.08 runtime
 from Flathub: about 283 MB to download, and Flatpak also fetches its graphics and
@@ -84,7 +91,7 @@ language extensions. Linux Mint and Fedora already have Flatpak; on Ubuntu or De
 first run `sudo apt install flatpak`. Open a terminal (**Ctrl+Alt+T**) and paste:
 
 ```bash
-flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo && flatpak install -y --user flathub org.freedesktop.Platform//26.08
+sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo && sudo flatpak install -y flathub org.freedesktop.Platform//26.08
 ```
 
 **2. The YiJing (to install, and to update).**
@@ -96,11 +103,10 @@ flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/fl
 >
 > Your browser saves it to your **Downloads** folder. Then open a terminal
 > (**Ctrl+Alt+T**) and paste the command below. It installs the newest YiJing file in
-> Downloads into your home installation; you don't need to change folder or type the
-> version.
+> Downloads system-wide; you don't need to change folder or type the version.
 
 ```bash
-flatpak install -y --user --reinstall "$(ls -t ~/Downloads/YiJingNavigatingChange-*-x86_64.flatpak | head -1)"
+sudo flatpak install -y --reinstall "$(ls -t ~/Downloads/YiJingNavigatingChange-*-x86_64.flatpak | head -1)"
 ```
 
 **3. Run.** Open **The YiJing (I Ching) — Navigating Change** from the Education menu, or:
@@ -112,19 +118,40 @@ flatpak run io.archerprojects.YiJingNavigatingChange
 ### Update
 
 Download the new `.flatpak` from the latest release and paste the step 2 command again.
-It replaces the copy in your home installation. Your profiles and journal are kept: they
-live in `~/.local/share/yijing/`, outside the app, and installing never touches them.
+It replaces the installed copy. Your profiles and journal are kept: they
+live in `~/.local/share/yijing/` (or `$XDG_DATA_HOME/yijing/` if you set `XDG_DATA_HOME`),
+outside the app, and installing never touches them. The app can see only that folder,
+not the rest of your home folder; Export to PDF saves through your desktop's own Save dialog.
+If you set `XDG_DATA_HOME` after using 1.1.0, the app moves your data there once, on its
+first start, and tells you.
 If it says "This version … is already installed", you already have the latest release.
 
-### If an older version keeps starting
+### If you installed an earlier copy with `--user`
 
-A copy installed system-wide (for example by Software Manager) never starts while a copy
-sits in your home installation. Download the latest release and paste the step 2 command:
-the copy it puts in your home installation is the one that starts. To see every copy:
+Earlier instructions installed The YiJing in your home installation (`--user`). That copy
+starts instead of the system-wide one, and Flatpak managers don't list it. To see every copy:
 
 ```bash
 flatpak list --app --columns=application,version,installation | grep -i yijing
 ```
+
+If one says `user`, remove it. Your profiles and journal are kept:
+
+```bash
+flatpak uninstall --user io.archerprojects.YiJingNavigatingChange
+```
+
+### If the pages are blank or the app closes at start
+
+This usually means the graphics driver and Flatpak's copy of the graphics libraries don't
+match. Start the app once without the graphics card:
+
+```bash
+flatpak run io.archerprojects.YiJingNavigatingChange --software
+```
+
+Updating the graphics driver and then running `sudo flatpak update` usually cures it, after
+which the app starts normally from its menu entry again.
 
 ---
 
@@ -139,15 +166,20 @@ stored locally per profile.
 
 | File | Responsibility |
 |---|---|
-| `yijing_main.py` | Main window, layout and mode switching, `HexDisplay`, hex-panel sizing, reading flow. Holds the app-identity block (`APP_NAME`, `APP_VER`, `APP_ID`) — the single source of truth for version and ID. |
+| `hexdata.py` | Trigram and hexagram tables (King Wen order, names, characters) and the line-value rules; refuses anything but six values of 6, 7, 8 or 9. |
+| `yijing_main.py` | Main window, layout and mode switching, `HexDisplay`, hex-panel sizing, reading flow. Holds the app-identity block (`APP_NAME`, `APP_VER`, `APP_DATE`, `APP_ID`): `build.sh` and the About page read the version, release date and ID from here. The README and each file's header carry their own version stamps, as the project's file rules require. |
 | `cast.py` | Cast panel and coin engine: `CastPanel`, coin cast panel, `CoinWidget`, `LineWidget`, manual-cast application, coin-image loader. |
 | `yarrow_animation.py` | Yarrow panel and animated stalk-sorting widget. |
 | `coin_images.py` | Base64-encoded cash-coin animation frames. |
-| `journal.py` | Reading journal, profiles, entry storage, moon-phase calculation. |
+| `journal.py` | Reading journal, profiles, entry storage and record checks, moon-phase name. |
+| `weighting.py` | Optional weighting of the cast: the factor table, astronomy, and the odds within their limits. |
 | `wheel.py` | `WheelWidget` — the 64-hexagram study wheel (drag, flick, spin, click, hover). |
 | `hexfig.py` | SVG hexagram-figure injection into book HTML. |
-| `widgets.py` | `ZoomView` (a `QWebEngineView` subclass with Ctrl+wheel zoom) used by the reader. |
+| `widgets.py` | `ZoomView` (a `QWebEngineView` subclass with Ctrl+wheel zoom) and `book_page_html`, the one page loader used by every reader. |
 | `book/css/reader.css` | The reader stylesheet, injected into every book and study page. |
+| `tests/` | Automated tests (Python's `unittest`); see Building → Tests. |
+| `licenses/` | Third-party licence texts and notices, installed with the Flatpak. |
+| `requirements.txt` | The exact Python packages of the build environment. |
 | `build.sh` | Build script. Reads version and app ID from `yijing_main.py`; produces the PyInstaller bundle and the Flatpak. |
 
 ### Runtime assets
@@ -194,15 +226,18 @@ Sanitizer (`python -m ots aoyagi_yijing.ttf`); QtWebEngine rejects a font that f
 
 ### Prerequisites
 
-- **Python 3.15**
-- **PySide6 6.12** (Qt 6, including QtWebEngine)
-- **PyInstaller 6.22** or newer
-- **flatpak** and **flatpak-builder**
+- **Python 3.15**, with the packages in `requirements.txt` installed in a virtual
+  environment: PySide6 6.12 (Qt 6, including QtWebEngine) and PyInstaller 6.22
+- **flatpak** and **appstreamcli** (Debian, Ubuntu and Mint: `sudo apt install flatpak appstream`)
 - The **freedesktop runtime and SDK 26.08**:
 
   ```sh
   flatpak install flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
   ```
+
+- **A host whose glibc is no newer than the runtime's** (26.08 has glibc 2.44). PyInstaller
+  runs on the host and links against its glibc, so a newer host makes a bundle that will
+  not start. `build.sh` checks this before building and stops if it fails.
 
 ### Build
 
@@ -218,6 +253,19 @@ From the project directory:
 PyInstaller, and packages the Flatpak (`YiJingNavigatingChange-<version>-x86_64.flatpak`).
 The About page reads the same value at runtime, so bumping `APP_VER` in
 `yijing_main.py` is the only change needed to version a release.
+
+`build.sh` first checks that every tool and file it needs is present, and stops with
+a list of anything missing before it changes anything.
+
+### Tests
+
+From the project directory, with the build environment's Python:
+
+```sh
+QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests
+```
+
+The tests use a temporary home folder, so they never read or change a real journal.
 
 ### Run
 
@@ -238,21 +286,25 @@ licence text is in [`LICENSE`](LICENSE).
 
 | Contributor | Work | Licence / status |
 |---|---|---|
-| Jean Pierre Charalambos | iching-0.2 original (2002) | GPL-2.0 |
-| Stephen M. Gava | pyChing coin engine + animation | GPL-2.0 |
+| Jean Pierre Charalambos | iching-0.2 original (2002), which supplied the Wilhelm and Legge page set and the one-line Overall Meaning summaries on the Legge pages | GPL-2.0-or-later |
+| Stephen M. Gava | pyChing coin animation frames | GPL-2.0-or-later |
 | Richard Wilhelm | *I Ging. Das Buch der Wandlungen* (Jena: Eugen Diederichs, 1924) | German text public domain |
-| Cary F. Baynes | *The I Ching or Book of Changes*, English translation of Wilhelm, Bollingen Series XIX (1950; 3rd ed. Princeton University Press, 1967) | © Princeton University Press |
+| — | English rendering of Wilhelm's *I Ging*, translated for this app from the 1924 German (2026): a machine-assisted draft, reviewed against the German | GPL-3.0-or-later |
 | James Legge | *The Yî King*, Sacred Books of the East vol. XVI (Oxford: Clarendon Press, 1882; 2nd ed. 1899), including the Ten Wings appendixes | Public domain |
-| Bradford Hatcher | *The Book of Changes: Yijing, Word by Word*, vols. 1–2 (hermetica.info, 2009) | © 2009 Bradford Hatcher; published free of charge by the author, redistributed with attribution |
-| Arphic Technology | AR PL UKai CN font | Arphic Public License |
+| Bradford Hatcher | *The Book of Changes: Yijing, Word by Word*, vols. 1–2 (hermetica.info, 2009) | © 2009 Bradford Hatcher (d. 2020); published free of charge. The author licenses redistribution of intact files bearing the copyright notice; this app re-sets his text as HTML with tone-marked Pinyin and recorded corrections, a form that license does not expressly cover. |
+| Arphic Technology; Arne Goetje | AR PL UKai CN font (modifications © 2003–2007 Arne Goetje) | Arphic Public License |
 | 青柳衡山 (Aoyagi Kōzan) / SIMO | Aoyagi Reisho SIMO font (headings) | Free for any use (author's terms; docs bundled in `fonts/simo_docs/`) |
 | — | Zhouyi base text, 卦辭/爻辭 (Chinese Wikisource & ctext.org, pulled 2026-06) | Public domain |
 | — | Ten Wings 十翼, Chinese text (ctext.org, pulled 2026-06) | Public domain |
-| rjv | Python/PySide6 port, redesign, content (2026) | GPL-3.0 |
+| rjv | Python/PySide6 port, redesign, content (2026) | GPL-3.0-or-later |
 
 The coin animation frames in `coin_images.py` are the original pyChing image data by
-Stephen M. Gava and retain their GPL-2.0 attribution; the casting logic has been
+Stephen M. Gava and retain their GPL-2.0-or-later attribution; the casting logic has been
 rewritten for this project.
+
+The licence texts for the third-party parts, and the notice of how the UKai font was
+changed, are in [`licenses/`](licenses/); the Flatpak installs them in
+`/app/share/licenses/io.archerprojects.YiJingNavigatingChange/`.
 
 ---
 

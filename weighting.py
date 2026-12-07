@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 weighting.py — Factor weighting for the cast (no Qt; plain Python)
 
-Version 1.1.0 — Monday 2 November 2026
+Version 1.1.2 — Tuesday 8 December 2026
 GNU GPL v3
 
 With weighting off nothing here is used and the cast keeps the classical odds.
@@ -67,12 +67,58 @@ def table_for(saved):
     return t
 
 
+def table_problem(table):
+    """Why a table cannot be saved, or None. Each value must be in its range, and
+    the largest shifts must rise with the strength: Subtle ≤ Moderate ≤ Strong."""
+    for key, label, _g, _e, _d, lo, hi, _u in FACTORS:
+        v = table.get(key)
+        if not isinstance(v, (int, float)) or not lo <= v <= hi:
+            return f"{label} must be between {lo} and {hi}."
+    s, m, st = table["limit_subtle"], table["limit_moderate"], table["limit_strong"]
+    if not s <= m <= st:
+        return ("The largest shifts must rise with the strength: Subtle "
+                f"({s:g} %) ≤ Moderate ({m:g} %) ≤ Strong ({st:g} %).")
+    return None
+
+
 def is_default(table):
     return all(abs(table[k] - WEIGHT_DEFAULTS[k]) < 0.005 for k in WEIGHT_DEFAULTS)   # table shows 2 decimals
 
 
 def _clamp(v, lo=-1.0, hi=1.0):
     return max(lo, min(hi, v))
+
+
+def fit_within(p, lo, hi):
+    """Odds that sum to 1 with every line type inside its limits [lo, hi]: each
+    value is p scaled by one common factor c and held to its limits. The total
+    rises with c, so c is found by halving; the free values are then scaled
+    exactly. Needs sum(lo) <= 1 <= sum(hi), which the limits always meet."""
+    keys = list(p)
+    def held(c):
+        return {k: min(max(c * p[k], lo[k]), hi[k]) for k in keys}
+    a, b = 0.0, 1.0
+    for _ in range(64):                       # p >= 0, and sum(hi) >= 1
+        if sum(held(b).values()) >= 1.0:
+            break
+        b *= 2.0
+    for _ in range(200):
+        m = (a + b) / 2.0
+        if m in (a, b):
+            break
+        if sum(held(m).values()) < 1.0:
+            a = m
+        else:
+            b = m
+    q = held(b)
+    free = [k for k in keys if lo[k] < q[k] < hi[k]]
+    fixed = sum(q[k] for k in keys if k not in free)
+    pf = sum(p[k] for k in free)
+    if free and pf > 0:
+        c = (1.0 - fixed) / pf
+        for k in free:
+            q[k] = min(max(c * p[k], lo[k]), hi[k])
+    return q
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -274,13 +320,15 @@ def compute(inputs, table, when=None):
     wscale = sum(wl) / len(wl) if wl else 0.8
     light = inputs.get("light") or light_from_habits(prof)
     g = lambda t, i: float((light.get(t) or [0] * 5)[i] or 0)
-    daylen = day_length(when, lat)
+    daylen = day_length(when, lat) if have_loc else None   # no location: day length not used
     D = (g("daylight", 0) + g("daylight", 1) + g("daylight", 2) + 0.5 * g("daylight", 3)) * wscale \
         + 0.25 * g("screen", 0)
     night_blue = 0.5 * g("screen", 3) + g("screen", 4)
-    x["daylight"] = _clamp(0.6 * _clamp((120.0 - D) / 120.0)
-                           + 0.25 * _clamp(night_blue / 120.0, 0.0, 1.0)
-                           + 0.15 * _clamp((12.0 - daylen) / 4.0))
+    lit = 0.6 * _clamp((120.0 - D) / 120.0) + 0.25 * _clamp(night_blue / 120.0, 0.0, 1.0)
+    if daylen is None:      # rescale the two parts the user gave, so the factor keeps its full range
+        x["daylight"] = _clamp(lit / 0.85)
+    else:
+        x["daylight"] = _clamp(lit + 0.15 * _clamp((12.0 - daylen) / 4.0))
     red = g("red", 0) + 0.7 * (g("red", 1) + g("red", 2)) + g("red", 3) + g("red", 4)
     x["red_light"] = -_clamp(red / 20.0, 0.0, 1.0)
     wx = [_WEATHER_X[w] for w in words if w in _WEATHER_X]
@@ -310,18 +358,14 @@ def compute(inputs, table, when=None):
         for k in LINE_TYPES:
             ch = state if k in (6, 9) else -state
             p[k] = p0[k] * (1.0 + lim * _clamp(share * direction[k] + (1 - share) * ch))
-        for _ in range(25):                     # hold every type within its limits
-            s = sum(p.values())
-            p = {k: v / s for k, v in p.items()}
-            p = {k: min(max(v, p0[k] * max(1.0 - lim, floor)), p0[k] * (1.0 + lim))
-                 for k, v in p.items()}
-        s = sum(p.values())
-        odds[method] = {k: v / s for k, v in p.items()}
+        lo = {k: p0[k] * max(1.0 - lim, floor) for k in LINE_TYPES}
+        hi = {k: p0[k] * (1.0 + lim) for k in LINE_TYPES}
+        odds[method] = fit_within(p, lo, hi)  # sums to 1, every type within its limits
 
     now = {
         "time": when.strftime("%H:%M"), "part_of_day": part_of_day(hour),
         "season": season_name(when, south), "solar_term": solar_term(when), "south": south,
-        "day_length": round(daylen, 2), "location_set": have_loc,
+        "day_length": round(daylen, 2) if daylen is not None else None, "location_set": have_loc,
         "moon_elongation": round(moon["elong"], 1), "moon_distance_km": round(moon["dist"]),
         "tide": round(tide_x, 3), "tide_text": tide_text(tide_x, moon),
     }
@@ -346,13 +390,17 @@ def tide_text(t, moon):
 
 def now_text(now, moon_name):
     dl = now["day_length"]
-    hh, mm = int(dl), int(round((dl - int(dl)) * 60))
-    if mm == 60:
-        hh, mm = hh + 1, 0
-    loc = "" if now["location_set"] else " · no location (north assumed)"
+    if dl is None:
+        daylight = ""
+    else:
+        hh, mm = int(dl), int(round((dl - int(dl)) * 60))
+        if mm == 60:
+            hh, mm = hh + 1, 0
+        daylight = f"{hh} h {mm:02d} daylight · "
+    loc = "" if now["location_set"] else " · no location (north assumed, day length not used)"
     term = now["solar_term"] + (" (northern calendar)" if now.get("south") else "")
     return (f"{now['part_of_day']} · {moon_name} · {now['season']}, {term} · "
-            f"{hh} h {mm:02d} daylight · {now['tide_text']}{loc}")
+            f"{daylight}{now['tide_text']}{loc}")
 
 
 # ══════════════════════════════════════════════════════════════════════════════

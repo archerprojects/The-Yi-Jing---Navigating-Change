@@ -1,7 +1,9 @@
 /* The YiJing — Navigating Change
-   reader.css — injected into every book/study page by yijing_main._reader_css().
-   Legacy <LINK> tags in the page HTML are stripped at load; this file is the
-   single stylesheet for the reader. Edit here — no Python changes needed. */
+   reader.css — Version 1.1.2 — Tuesday 8 December 2026
+   Injected into every book page by widgets.book_page_html(): the main reader,
+   the study view and the journal reader. Legacy <LINK> tags in the page HTML are
+   stripped at load; this file is the single stylesheet for all three readers.
+   Edit here — no Python changes needed. */
 
 body{background-color:#f8f8f6;font-family:Georgia,serif;
     font-size:15px;line-height:1.7;margin:16px 24px;}

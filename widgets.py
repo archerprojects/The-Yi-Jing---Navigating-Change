@@ -1,13 +1,15 @@
 """
 The YiJing — Navigating Change
-widgets.py — Shared widget classes
+widgets.py — Shared widget classes and the book-page loader
 
 Imported by both yijing_main.py and journal.py.
 No circular dependencies.
 
-Version 1.1.0 — Monday 2 November 2026
+Version 1.1.2 — Tuesday 8 December 2026
 GNU GPL v3
 """
+
+import os, re, sys, html as _html
 
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEngineSettings, QWebEngineNavigationRequest
@@ -23,6 +25,51 @@ def keep_window(owner, win):
     held = owner.__dict__.setdefault("_held_windows", set())
     held.add(win)
     win.destroyed.connect(lambda *_: held.discard(win))
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# BOOK PAGES — one loader for every reader (main reader, study view, journal)
+# ══════════════════════════════════════════════════════════════════════════════
+_CSS_CACHE = {}
+
+def _reader_css(book_dir):
+    """book/css/reader.css, read once. If it is missing the pages still show,
+    unstyled, and the reason is printed."""
+    path = os.path.join(book_dir, "css", "reader.css")
+    if path not in _CSS_CACHE:
+        try:
+            with open(path, encoding="utf-8") as f:
+                _CSS_CACHE[path] = f.read()
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"Warning: reader stylesheet not loaded ({path}): {e}", file=sys.stderr)
+            _CSS_CACHE[path] = ""
+    return _CSS_CACHE[path]
+
+def _error_page(message, path):
+    return (f"<p style='color:#a00000'>{_html.escape(message)}<br>"
+            f"<small>{_html.escape(path)}</small></p>")
+
+def book_page_html(path, book_dir, hex_id=None):
+    """A book page ready for setHtml: the legacy <LINK> tags stripped, reader.css
+    injected, and the hexagram figure added to the title of an overview page
+    (hex<N>_0.html) when hex_id is N. Pages are read as strict UTF-8: a damaged
+    page shows an error naming it instead of quietly changed text."""
+    if not os.path.exists(path):
+        return _error_page("Page not found:", path)
+    try:
+        with open(path, encoding="utf-8") as f:
+            page = f.read()
+    except UnicodeDecodeError as e:
+        return _error_page(f"This page is damaged (not valid UTF-8 at byte {e.start}) "
+                           "and cannot be shown:", path)
+    except OSError as e:
+        return _error_page(f"This page could not be read: {e.strerror}", path)
+    page = re.sub(r'<LINK[^>]*>', '', page, flags=re.IGNORECASE)
+    page = page.replace("</head>", f"<style>{_reader_css(book_dir)}</style></head>", 1)
+    if hex_id is not None and os.path.basename(path) == f"hex{hex_id}_0.html":
+        from hexfig import inject_hex_figure
+        page = inject_hex_figure(page, hex_id, size=28)
+    return page
 
 
 # ══════════════════════════════════════════════════════════════════════════════

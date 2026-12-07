@@ -6,7 +6,7 @@ Imported lazily by cast.py. Never imported at module level.
 Self-contained: owns all narration text, animation logic, and QPainter rendering.
 Emits line_cast(int, int, list) and cast_done() — identical signature to coin panel.
 
-Version 1.1.0 — Monday 2 November 2026
+Version 1.1.2 — Tuesday 8 December 2026
 GNU GPL v3
 """
 
@@ -237,7 +237,8 @@ class YarrowAnimWidget(QWidget):
     """
     QPainter-rendered yarrow stalk animation.
     Three-round sort sequence per line, 6 lines per reading.
-    Emits line_cast(line_idx, value, counts) and cast_done().
+    Emits line_cast(line_idx, value, divisions) and cast_done(): divisions is
+    [east, west, set aside] for each of the line's three divisions.
     """
 
     line_cast = Signal(int, int, list)
@@ -427,7 +428,8 @@ class YarrowAnimWidget(QWidget):
     def _accept_line(self, seed=None):
         line_idx = len(self._lines)
         self._lines.append(self._line_val)
-        self.line_cast.emit(line_idx, self._line_val, self._counts)
+        self.line_cast.emit(line_idx, self._line_val,
+                            [[rd[2], rd[3], rd[1]] for rd in self._round_data])
 
         if len(self._lines) == 6:
             self._step = self._COMPLETE

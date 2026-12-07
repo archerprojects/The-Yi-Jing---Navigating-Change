@@ -5,7 +5,7 @@ cast.py — Casting panel, coin and yarrow widgets
 Imported lazily by yijing_main.py — never at module level.
 LineWidget imported directly by HexDisplay.
 
-Version 1.1.0 — Monday 2 November 2026
+Version 1.1.2 — Tuesday 8 December 2026
 GNU GPL v3
 """
 
@@ -26,21 +26,23 @@ def _resource(rel):
 def cast_seed(ms, x, y, context=None):
     """
     Seed for one coin line or one yarrow division: the moment (ms) and place
-    (x, y) of the act. `context` is where the rest of the moment will be folded
-    in later (question, mood, cycle states…); it changes which cast arises,
-    never the traditional odds. With no context the seed is the moment alone.
+    (x, y) of the act, with the rest of the moment (question, purpose, mood,
+    weather…) as `context`. It changes which cast arises, never the traditional
+    odds. With no context the seed is the moment and place alone.
+
+    All of it goes through one SHA-256 hash, so two different moments cannot
+    share a seed (the earlier XOR fold let some do); the seed is the first
+    16 bytes of the hash.
     """
-    seed = ms ^ (int(x) << 16) ^ int(y)
-    if context:
-        blob = json.dumps(context, sort_keys=True, ensure_ascii=False, default=str)
-        seed ^= int.from_bytes(hashlib.sha256(blob.encode("utf-8")).digest()[:8], "big")
-    return seed
+    blob = json.dumps([int(ms), int(x), int(y), context or None],
+                      sort_keys=True, ensure_ascii=False, default=str)
+    return int.from_bytes(hashlib.sha256(blob.encode("utf-8")).digest()[:16], "big")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # COIN IMAGE LOADER
 # Loads GIF frames from coin_images.py (base64 strings).
-# Image data: Copyright (C) 1999-2006 Stephen M. Gava (pyChing), GPL-2.0
+# Image data: Copyright (C) 1999-2006 Stephen M. Gava (pyChing), GPL-2.0-or-later
 # ══════════════════════════════════════════════════════════════════════════════
 
 def load_coin_pixmaps():
@@ -62,7 +64,8 @@ def load_coin_pixmaps():
             pm.loadFromData(raw, 'GIF')
             pixmaps.append(pm)
         return pixmaps
-    except Exception:
+    except (OSError, ValueError) as e:        # missing file or bad base64: plain coins, reason printed
+        print(f"Warning: coin images not loaded: {e}", file=sys.stderr)
         return []
 
 
@@ -264,12 +267,7 @@ class _CoinCastPanel(QWidget):
         self._btn_line.setVisible(True)
         self._btn_line.setEnabled(True)
         self._btn_all.setEnabled(True)
-        self._status.setText("Cast a line to begin")
-        try:
-            self._btn_line.clicked.disconnect()
-        except Exception:
-            pass
-        self._btn_line.clicked.connect(self._cast_next_line)
+        self._status.setText("Cast a line to begin")   # _btn_line stays connected from _build
 
     def _cast_next_line(self):
         if self._animating or len(self._lines) >= 6:

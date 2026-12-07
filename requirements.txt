@@ -1,0 +1,19 @@
+# The YiJing — Navigating Change — build requirements
+# Version 1.1.2 — Tuesday 8 December 2026
+#
+# The exact Python packages of the build environment that produced 1.1.1
+# (pip freeze of /work/tools/yijing-venv-315). Python 3.15.2.
+# Install into a virtual environment:
+#   python3.15 -m venv <venv> && <venv>/bin/pip install -r requirements.txt
+# The Flatpak tools (flatpak, appstreamcli) come from the system; see README → Building.
+altgraph==0.17.5
+packaging==26.3
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.9
+PySide6==6.12.0
+PySide6_Addons==6.12.0
+PySide6_Essentials==6.12.0
+PySide6_Pdf==6.12.0.140
+PySide6_WebEngine==6.12.0.140
+setuptools==84.2.1
+shiboken6==6.12.0

@@ -2,6 +2,7 @@
 dist/
 build/
 *.spec
+!YiJingNavigatingChange.spec
 
 # ── Flatpak build ─────────────────────────────────────────────
 yijing_fp/

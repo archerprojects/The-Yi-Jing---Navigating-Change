@@ -1,10 +1,10 @@
 """
 The YiJing — Navigating Change
-journal.py — Version 1.1.0 — Monday 2 November 2026
+journal.py — Version 1.1.2 — Tuesday 8 December 2026
 GNU GPL v3
 """
 
-import os, sys, re, json
+import os, sys, re, json, shutil, stat, tempfile
 from datetime import datetime, timezone
 
 from PySide6.QtWidgets import (
@@ -16,27 +16,109 @@ from PySide6.QtCore import Qt, Signal, QByteArray, QTimer
 from PySide6.QtGui import QPixmap, QPainter
 from PySide6.QtSvg import QSvgRenderer
 import hexfig
+import weighting
+from hexdata import HEX_NAMES, HEX_CHARS, validate_lines, check_hex_id
+
+# Version of the journal entry layout. 1: entries also keep the six cast line
+# values ("lines"). Entries written before 1.1.1 have no "schema" field and are
+# read as they are.
+JOURNAL_SCHEMA = 1
 
 
-def _hex_names():
+def _old_data_dir():
+    """Where 1.1.0 and earlier kept the data, whatever XDG_DATA_HOME says."""
+    return os.path.join(os.path.expanduser("~"), ".local", "share", "yijing")
+
+def data_dir_path():
+    """The data folder: $XDG_DATA_HOME/yijing, else ~/.local/share/yijing. Inside
+    Flatpak, XDG_DATA_HOME points into the sandbox, so the host's value, which
+    Flatpak passes as HOST_XDG_DATA_HOME, is used. A relative value is ignored,
+    as the XDG specification says."""
+    var = "HOST_XDG_DATA_HOME" if os.path.exists("/.flatpak-info") else "XDG_DATA_HOME"
+    base = os.environ.get(var, "")
+    if not os.path.isabs(base):
+        base = os.path.join(os.path.expanduser("~"), ".local", "share")
+    return os.path.join(base, "yijing")
+
+_dir_override = None    # set only when old data could not be moved: it is used where it is
+
+def move_old_data():
+    """Once, at start: if XDG_DATA_HOME puts the data folder somewhere other than
+    ~/.local/share/yijing, the new folder is empty and the old one holds data,
+    move the files across. Returns a message for the user, or None if nothing
+    was done. On any failure the copies are removed, the old files stay, and
+    the old folder is used for this run."""
+    global _dir_override
+    old, new = _old_data_dir(), data_dir_path()
+    if os.path.realpath(old) == os.path.realpath(new) or not os.path.isdir(old):
+        return None
     try:
-        import yijing_main
-        return yijing_main.HEX_NAMES
-    except Exception:
-        return {}
-
-def _hex_chars():
+        names = [n for n in os.listdir(old)
+                 if n != "yijing.lock" and os.path.isfile(os.path.join(old, n))]
+        if not names or (os.path.isdir(new) and os.listdir(new)):
+            return None                       # nothing to move, or the new folder is already in use
+    except OSError:
+        return None
+    copied = []
     try:
-        import yijing_main
-        return yijing_main.HEX_CHARS
-    except Exception:
-        return {}
-
+        os.makedirs(new, mode=0o700, exist_ok=True)
+        for n in names:
+            src, dst = os.path.join(old, n), os.path.join(new, n)
+            shutil.copy2(src, dst); copied.append(dst)
+            if os.path.getsize(src) != os.path.getsize(dst):
+                raise OSError(f"{n} did not copy whole")
+    except OSError as err:
+        for dst in copied:
+            try:
+                os.remove(dst)
+            except OSError:
+                pass
+        _dir_override = old
+        return (f"Your profiles and journal could not be moved from {old} to {new} ({err}). "
+                "They stay where they are and are used from there.")
+    for n in names + ["yijing.lock"]:
+        try:
+            os.remove(os.path.join(old, n))
+        except OSError:
+            pass
+    try:
+        os.rmdir(old)
+    except OSError:
+        pass
+    return (f"Your profiles and journal were moved from {old} to {new}, "
+            "following your XDG_DATA_HOME setting.")
 
 def _yijing_dir():
-    d = os.path.join(os.path.expanduser("~"), ".local", "share", "yijing")
-    os.makedirs(d, exist_ok=True)
+    """The data folder, owner-only (0700): other accounts cannot list or read it.
+    Store files are owner-only too (0600), as tempfile.mkstemp creates them."""
+    d = _dir_override or data_dir_path()
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    try:
+        if stat.S_IMODE(os.stat(d).st_mode) & 0o077:   # made by 1.1.0, or opened up since
+            os.chmod(d, 0o700)
+    except OSError as err:
+        print(f"Could not make {d} owner-only: {err}", file=sys.stderr)
     return d
+
+def acquire_app_lock():
+    """The open file that holds the single-copy lock, or None if another copy of the
+    app holds it. A kernel lock (flock) on the file itself: it works between Flatpak
+    sandboxes, whose PIDs cannot see each other, and the kernel drops it when the
+    process ends, even after a crash. If the file cannot be opened the app runs
+    unlocked (returns -1) rather than refusing to start."""
+    import fcntl
+    path = os.path.join(_yijing_dir(), "yijing.lock")
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError as err:
+        print(f"Could not open {path}: {err}; running without the single-copy lock", file=sys.stderr)
+        return -1
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        return None
+    return fd
 
 def _users_path():
     return os.path.join(_yijing_dir(), "users.json")
@@ -94,6 +176,21 @@ def _new_stamp(username):
         stamp = f"{base}-{n}"; n += 1
     return stamp
 
+def _orphan_stamp(username):
+    """The stamp of this account's journal file left by an earlier move whose
+    registration could not be saved, so a retry writes into the same file
+    instead of leaving another copy. None if there is not exactly one such file,
+    or if another account (alias cleaning to the same name) has claimed it."""
+    found = _stamps_on_disk(username)
+    if len(found) != 1:
+        return None
+    try:
+        profiles = _load_store(_profile_path(), _profile_backup_path(), dict)
+    except StoreError:
+        return None
+    claimed = {p.get("registered") for p in profiles.values() if isinstance(p, dict)}
+    return None if found[0] in claimed else found[0]
+
 def _set_registered(username, stamp):
     profiles = _load_store(_profile_path(), _profile_backup_path(), dict)
     profiles.setdefault(username, _blank_profile(username))["registered"] = stamp
@@ -110,7 +207,7 @@ def _ensure_registered(username):
     except StoreError:
         return
     entries = load_journal(username)          # old file, or its backup; StoreError if both unreadable
-    stamp = _new_stamp(username)
+    stamp = _orphan_stamp(username) or _new_stamp(username)
     stem = f"journal_{_safe(username)}_{stamp}"
     _write_store(os.path.join(_yijing_dir(), stem + ".json"),
                  os.path.join(_yijing_dir(), stem + "_backup.json"), entries)
@@ -157,12 +254,20 @@ def _load_store(path, backup, kind):
     raise StoreError(path)
 
 def _replace_atomically(path, text):
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    """Write through a temporary file of its own (unique name, same folder) and
+    os.replace it into place, so two writers never share a temp file."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path),
+                               prefix=os.path.basename(path) + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
 
 def _write_store(path, backup, data):
     if _read_json(path, type(data))[1] == "ok":
@@ -199,20 +304,119 @@ def add_user(alias):
 
 
 def load_journal(username="Default"):
-    """Raises StoreError if the journal and its backup are both unreadable."""
+    """Every record in the journal, as stored. Raises StoreError if the journal and
+    its backup are both unreadable. Use valid_entries() before showing them."""
     return _load_store(_journal_path(username), _journal_backup_path(username), list)
+
+def _is_text(v):
+    return isinstance(v, str)
+
+def _is_text_list(v):
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+def _is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+def entry_problem(e):
+    """Why a journal record cannot be shown, or None if it is sound. Fields that
+    are missing are allowed (older entries); fields that are present must have
+    the right type and range."""
+    if not isinstance(e, dict):
+        return f"not an entry ({type(e).__name__})"
+    if not _is_text(e.get("id")) or not e.get("id"):
+        return "no id"
+    try:
+        check_hex_id(e.get("hexagram"))
+        if e.get("relating") is not None:
+            check_hex_id(e["relating"])
+        if "lines" in e:
+            validate_lines(e["lines"])
+    except ValueError as err:
+        return str(err)
+    ml = e.get("moving_lines") or []
+    if not isinstance(ml, list) or any(type(n) is not int or not 1 <= n <= 6 for n in ml):
+        return "bad moving lines"
+    for k in ("date", "time", "moon", "hexagram_name", "hexagram_char", "relating_name",
+              "relating_char", "question", "mood", "circumstance", "reflection", "cast_method",
+              "alias"):
+        if k in e and not _is_text(e[k]):
+            return f"bad {k}"
+    for k in ("purpose", "tags"):
+        if k in e and not _is_text_list(e[k]):
+            return f"bad {k}"
+    if "weather" in e and not (_is_text(e["weather"]) or _is_text_list(e["weather"])):
+        return "bad weather"
+    if e.get("cast_detail") and cast_detail_problem(e["cast_detail"]):
+        return "bad cast detail"
+    # empty values (None, {}, []) are read as "not recorded", as the journal view does
+    w = e.get("weighting") or {}
+    if not isinstance(w, dict):
+        return "bad weighting"
+    odds = w.get("odds") or {}
+    if not isinstance(odds, dict) or not all(
+            isinstance(o or {}, dict) and all(x is None or _is_number(x) for x in (o or {}).values())
+            for o in odds.values()):
+        return "bad weighting odds"
+    inputs = w.get("inputs") or {}
+    if not isinstance(inputs, dict):
+        return "bad weighting inputs"
+    light = inputs.get("light") or {}
+    if not isinstance(light, dict) or not all(
+            isinstance(v or [], list) and all(_is_number(x) for x in (v or [])) for v in light.values()):
+        return "bad weighting light"
+    return None
+
+def cast_detail_problem(d):
+    """None if d is six lines of cast detail: three coin faces (2 or 3) each, or
+    three yarrow divisions of [east, west, set aside] whole numbers each."""
+    if not isinstance(d, list) or len(d) != 6:
+        return "not six lines"
+    for line in d:
+        if not isinstance(line, list) or len(line) != 3:
+            return "not three per line"
+        coins = all(type(c) is int and c in (2, 3) for c in line)
+        stalks = all(isinstance(v, list) and len(v) == 3 and all(type(n) is int and n >= 0 for n in v)
+                     for v in line)
+        if not (coins or stalks):
+            return "neither coin faces nor yarrow divisions"
+    return None
+
+def cast_detail_text(method, d):
+    """One line per hexagram line, bottom first: how it fell."""
+    out = []
+    for i, line in enumerate(d):
+        if method == "yarrow":
+            # set aside: first division 5 or 9, later ones 4 or 8; the smaller counts 3, the larger 2
+            val = sum(2 if a == (9 if k == 0 else 8) else 3 for k, (_e, _w, a) in enumerate(line))
+            how = "yarrow " + ", ".join(f"{e}|{w} → {a}" for e, w, a in line)
+        else:
+            val = sum(line)
+            how = "coins " + " ".join(str(c) for c in line)
+        out.append(f"Line {i + 1} · {how} = {val}")
+    return "<br>".join(out)
+
+def valid_entries(entries):
+    """(sound entries, number skipped). Skipped records stay in the file untouched:
+    saves rewrite the full stored list, so nothing is lost or altered."""
+    good = [e for e in entries if entry_problem(e) is None]
+    skipped = len(entries) - len(good)
+    if skipped:
+        print(f"Journal: {skipped} unreadable entr{'y' if skipped == 1 else 'ies'} "
+              "skipped (kept in the file)", file=sys.stderr)
+    return good, skipped
+
+def _is_entry(e, entry_id):
+    return isinstance(e, dict) and e.get("id") == entry_id
 
 def save_journal(entries, username="Default"):
     _write_store(_journal_path(username), _journal_backup_path(username), entries)
 
 def delete_journal_entry(entry_id, username="Default"):
-    entries = [e for e in load_journal(username) if e.get("id") != entry_id]
+    entries = [e for e in load_journal(username) if not _is_entry(e, entry_id)]
     save_journal(entries, username)
     return entries
 
 def auto_save_entry(hex_model, question, username, moment_data):
-    HEX_NAMES = _hex_names()
-    HEX_CHARS = _hex_chars()
     now    = datetime.now()
     hid    = hex_model.hex_id()
     name   = HEX_NAMES.get(hid, f"Hexagram {hid}")
@@ -220,6 +424,7 @@ def auto_save_entry(hex_model, question, username, moment_data):
     rid    = hex_model.relating_id() if hex_model.has_moving() else None
     rname  = HEX_NAMES.get(rid, "") if rid else ""
     entry = {
+        "schema":        JOURNAL_SCHEMA,
         "id":            now.isoformat(),
         "date":          now.strftime("%Y-%m-%d"),
         "time":          now.strftime("%H:%M"),
@@ -227,6 +432,7 @@ def auto_save_entry(hex_model, question, username, moment_data):
         "hexagram":      hid,
         "hexagram_name": name,
         "hexagram_char": HEX_CHARS.get(hid, ""),
+        "lines":         validate_lines(hex_model.lines),   # bottom-to-top: 6, 7, 8 or 9
         "moving_lines":  moving,
         "relating":      rid,
         "relating_name": rname,
@@ -239,6 +445,7 @@ def auto_save_entry(hex_model, question, username, moment_data):
         "reflection":    "",
         "tags":          [],
         "cast_method":   moment_data.get("cast_method", "coin"),
+        **({"cast_detail": moment_data["cast_detail"]} if moment_data.get("cast_detail") else {}),
         "weighting":     moment_data.get("weighting", {"on": False}),
     }
     _ensure_registered(username)
@@ -251,14 +458,13 @@ def auto_save_entry(hex_model, question, username, moment_data):
 _METHOD_NAMES = {"coin": "Coin", "yarrow": "Yarrow Stalks", "manual": "Manual Cast Entry"}
 
 
-_SYNODIC        = 29.530588853                                    # mean synodic month, days
-_NEW_MOON_EPOCH = datetime(2000, 1, 6, 18, 14, tzinfo=timezone.utc)   # reference new moon
 _PHASES = ["🌑 New Moon", "🌒 Waxing Crescent", "🌓 First Quarter", "🌔 Waxing Gibbous",
            "🌕 Full Moon", "🌖 Waning Gibbous", "🌗 Last Quarter", "🌘 Waning Crescent"]
 
 def moon_phase(when=None):
-    """Phase name for a moment (default: now), from the mean moon's age in UTC with
-    eight windows centred on each phase — within about a day of the true phase.
+    """Phase name for a moment (default: now), from the moon's elongation from the
+    sun — the same calculation the weighting uses (weighting.moon_state, Meeus) —
+    with eight 45° windows centred on each phase.
     A plain date is taken at noon UTC; a naive datetime as local time."""
     if when is None:
         when = datetime.now(timezone.utc)
@@ -266,8 +472,8 @@ def moon_phase(when=None):
         when = datetime(when.year, when.month, when.day, 12, tzinfo=timezone.utc)
     elif when.tzinfo is None:
         when = when.astimezone(timezone.utc)
-    age = ((when - _NEW_MOON_EPOCH).total_seconds() / 86400) % _SYNODIC
-    return _PHASES[int(((age + _SYNODIC / 16) % _SYNODIC) // (_SYNODIC / 8))]
+    elong = weighting.moon_state(when)["elong"]
+    return _PHASES[int(((elong + 22.5) % 360.0) // 45.0) % 8]
 
 
 class EditEntryDialog(QWidget):
@@ -339,7 +545,7 @@ class EditEntryDialog(QWidget):
         except StoreError as err:
             store_warning(self, err); return
         for i, e in enumerate(entries):
-            if e.get("id") == self._entry.get("id"):
+            if _is_entry(e, self._entry.get("id")):
                 entries[i]["question"]     = self._q.text().strip()
                 entries[i]["mood"]         = self._mood.text().strip()
                 entries[i]["circumstance"] = self._circ.toPlainText().strip()
@@ -480,8 +686,9 @@ class JournalView(QWidget):
         self._trans_btns["wilhelm"].setChecked(True)
 
     def refresh(self):
+        self._skipped = 0
         try:
-            self._entries = load_journal(self._username)
+            self._entries, self._skipped = valid_entries(load_journal(self._username))
         except StoreError as err:
             self._entries = []
             QMessageBox.warning(self, "Journal Unreadable",
@@ -527,10 +734,13 @@ class JournalView(QWidget):
             self._entry_buttons[e.get("id")] = btn
 
         n = len(entries)
+        sk = getattr(self, "_skipped", 0)
         self._list_status.setText(
             f"{n} entr{'y' if n==1 else 'ies'}" +
             (f" of {len(self._entries)}"
-             if len(entries) != len(self._entries) else ""))
+             if len(entries) != len(self._entries) else "") +
+            (f"  ·  {sk} unreadable entr{'y' if sk==1 else 'ies'} not shown (kept in the file)"
+             if sk else ""))
 
     def _show_context_menu(self, pos, entry, btn):
         self._select_entry(entry, btn)
@@ -697,6 +907,8 @@ class JournalView(QWidget):
         row("Hexagram", f"{char}  {hid}. {hname}" if hid else "—")
         row("Method",   _METHOD_NAMES.get(e.get("cast_method", "coin"),
                                           e.get("cast_method", "coin").capitalize()))
+        if e.get("cast_detail") and e.get("cast_method") in ("coin", "yarrow"):
+            row("How each line fell", "<br>" + cast_detail_text(e["cast_method"], e["cast_detail"]))
         moving = e.get("moving_lines",[])
         rid = rname = rchar = ""
         w = e.get("weighting") or {}
@@ -802,7 +1014,7 @@ class JournalView(QWidget):
         except StoreError as err:
             store_warning(self, err); return
         for i, e in enumerate(entries):
-            if e.get("id") == entry.get("id"):
+            if _is_entry(e, entry.get("id")):
                 entries[i]["reflection"] = self._refl_edit.toPlainText().strip()
                 entries[i]["tags"] = [
                     t.strip() for t in
@@ -829,42 +1041,9 @@ class JournalView(QWidget):
         self._load_trans_file(path)
 
     def _load_trans_file(self, path):
-        if not os.path.exists(path):
-            self._trans_view.setHtml(
-                f"<p style='color:red'>Not found:<br>{path}</p>")
-            return
-        try:
-            with open(path, encoding="utf-8", errors="replace") as f:
-                html = f.read()
-        except Exception as ex:
-            self._trans_view.setHtml(f"<p style='color:red'>{ex}</p>")
-            return
-        css = """
-        body  { background:#f8f8f6; font-family:Georgia,serif;
-                font-size:15px; line-height:1.7; margin:16px 24px; }
-        p.title       { color:#515150; font-size:1.4em; font-weight:bold;
-                        font-style:italic;
-                        font-family:'AR PL UKai CN',Georgia,serif; }
-        p.composition { color:#515150; font-size:1.1em; font-weight:bold;
-                        font-style:italic; margin-top:1em; }
-        p.comment     { color:#1a1a1a; font-size:1.0em; margin-top:0.4em; }
-        p.sec         { color:#515150; font-size:1.2em; font-weight:bold;
-                        font-style:italic; margin-top:1em; }
-        p.text        { color:#2a082a; font-size:1.0em; margin-top:0.3em; }
-        .han          { font-family:'AR PL UKai CN',serif; font-size:1.8em;
-                        vertical-align:middle; margin-right:0.2em; }
-        em            { font-style:italic; color:#515150; }
-        """
-        import re as _re
-        html = _re.sub(r'<LINK[^>]*>', '', html, flags=_re.IGNORECASE)
-        html = html.replace("</head>", f"<style>{css}</style></head>", 1)
-        if path.endswith("_0.html") and self._current_hex is not None \
-                and f"hex{self._current_hex}_0" in path:
-            try:
-                html = hexfig.inject_hex_figure(html, self._current_hex, size=28)
-            except Exception:
-                pass
         from PySide6.QtCore import QUrl
+        from widgets import book_page_html
+        html = book_page_html(path, self._book_dir, self._current_hex)
         self._trans_view.setHtml(
             html, QUrl.fromLocalFile(os.path.dirname(path)+os.sep))
 
@@ -876,10 +1055,14 @@ class JournalView(QWidget):
             request.reject(); QTimer.singleShot(0, lambda p=path: self._follow_trans(p))
 
     def _follow_trans(self, path):
-        m = re.search(r'hex(\d+)/hex\1_0\.html$', path.replace(os.sep, '/'))
-        if m:
+        # links stay in the panel; a page of hexagram N makes N the panel's hexagram,
+        # so the translation buttons then open N
+        m = re.search(r'hex(\d+)/hex\1_(\d|all)\.html$', path.replace(os.sep, '/'))
+        if m and m.group(2) == "0":
             self._load_hex_in_panel(int(m.group(1)))
         else:
+            if m:
+                self._current_hex = int(m.group(1))
             self._load_trans_file(path)
 
 
@@ -1190,6 +1373,9 @@ class FactorWeightingDialog(QDialog):
 
     def _save(self):
         values = {k: s.value() for k, s in self._spins.items()}
+        problem = self._w.table_problem(values)
+        if problem:
+            QMessageBox.warning(self, "Not Saved", problem); return
         try:
             prof = load_profile(self._username, strict=True)
         except StoreError as err:

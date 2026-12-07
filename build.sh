@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ══════════════════════════════════════════════════════════════════════════════
 # The YiJing (I Ching) — Navigating Change — Flatpak Build Script
-# Script version 1.1.0 — Tuesday 10 November 2026
+# Script version 1.1.2 — Tuesday 8 December 2026
 # Run from build directory:
 #   ./build.sh            build the .flatpak bundle only (default — repo-safe)
 #   ./build.sh --install  build, then install to the user Flatpak
@@ -31,34 +31,67 @@ done
 # ── Read identity from source ─────────────────────────────────────────────────
 VERSION=$(grep 'APP_VER' yijing_main.py | head -1 | grep -oP '"\K[^"]+')
 APP_ID=$(grep 'APP_ID' yijing_main.py | head -1 | grep -oP '"\K[^"]+')
-BUILD_DATE=$(date +%Y-%m-%d)
+RELEASE_DATE=$(grep -oP '^APP_DATE\s*=\s*"\K[^"]+' yijing_main.py | head -1)
 BUNDLE="YiJingNavigatingChange-${VERSION}-x86_64.flatpak"
 WORKDIR="yijing_fp"
 REPO="yijing_repo"
 
 echo "Building version ${VERSION} (${APP_ID})"
 
+# ── Step 0: Preflight — every tool and file the build needs, before anything changes
+MISSING=()
+for tool in pyinstaller python flatpak appstreamcli; do
+  command -v "$tool" >/dev/null 2>&1 || MISSING+=("command: $tool")
+done
+if command -v python >/dev/null 2>&1; then
+  python -c "import PySide6.QtWebEngineWidgets, PySide6.QtSvg" 2>/dev/null \
+    || MISSING+=("Python packages: PySide6 with QtWebEngine (pip install -r requirements.txt)")
+fi
+for f in yijing_main.py hexdata.py journal.py cast.py weighting.py widgets.py hexfig.py wheel.py \
+         yarrow_animation.py coin_images.py opening_image.png YiJingNavigatingChange.spec ukai_yijing.ttf aoyagi_yijing.ttf \
+         icon_64.png icon_128.png icon_256.png LICENSE book/css/reader.css \
+         content/about.html content/help.html \
+         licenses/README.md licenses/LGPL-3.0.txt licenses/ARPHIC-PUBLIC-LICENSE.txt licenses/UKAI-SUBSET.md \
+         fonts/simo_docs/usage_terms_ja.txt fonts/simo_docs/font_notes_ja.pdf fonts/simo_docs/font_notes_ja.doc; do
+  [ -f "$f" ] || MISSING+=("file: $f")
+done
+for d in book/en/wilhelm book/en/legge book/en/hatcher book/en/zhongwen book/en/wings content; do
+  [ -d "$d" ] || MISSING+=("folder: $d")
+done
+if ! flatpak info org.freedesktop.Platform//26.08 >/dev/null 2>&1; then
+  MISSING+=("Flatpak runtime org.freedesktop.Platform//26.08 (the bundle runs on it; its glibc is checked below)")
+fi
+if [ -z "$VERSION" ] || [ -z "$APP_ID" ]; then
+  MISSING+=("APP_VER / APP_ID in yijing_main.py")
+fi
+if ! [[ "$RELEASE_DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || ! date -d "$RELEASE_DATE" >/dev/null 2>&1; then
+  MISSING+=("APP_DATE in yijing_main.py as a real date, YYYY-MM-DD (now: '${RELEASE_DATE}')")
+fi
+if [ "${#MISSING[@]}" -gt 0 ]; then
+  echo "Build stopped — missing:" >&2
+  printf '  %s\n' "${MISSING[@]}" >&2
+  exit 1
+fi
+
+# glibc rule: PyInstaller runs on this host and links against its glibc, so the
+# host's glibc must be no newer than the runtime's, or the bundle will not start.
+HOST_GLIBC=$(ldd --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+$')
+RT_GLIBC=$(flatpak run --command=ldd org.freedesktop.Platform//26.08 --version 2>/dev/null \
+           | head -1 | grep -oE '[0-9]+\.[0-9]+$')
+if [ -z "$HOST_GLIBC" ] || [ -z "$RT_GLIBC" ]; then
+  echo "Build stopped — could not read the glibc version (host: ${HOST_GLIBC:-?}, runtime 26.08: ${RT_GLIBC:-?})" >&2
+  exit 1
+fi
+if [ "$(printf '%s\n%s\n' "$HOST_GLIBC" "$RT_GLIBC" | sort -V | tail -1)" != "$RT_GLIBC" ]; then
+  echo "Build stopped — this host's glibc ${HOST_GLIBC} is newer than runtime 26.08's glibc ${RT_GLIBC}." >&2
+  echo "  A bundle built here would not start on the runtime. Build on an older host, or move to a newer runtime." >&2
+  exit 1
+fi
+echo "glibc: host ${HOST_GLIBC}, runtime 26.08 ${RT_GLIBC} — OK"
+
 # ── Step 1: PyInstaller ───────────────────────────────────────────────────────
-pyinstaller \
-  --onefile \
-  --name "YiJingNavigatingChange" \
-  --add-data "book:book" \
-  --add-data "content:content" \
-  --add-data "opening_image.png:." \
-  --add-data "ukai_yijing.ttf:." \
-  --add-data "aoyagi_yijing.ttf:." \
-  --add-data "coin_images.py:." \
-  --add-data "yarrow_animation.py:." \
-  --add-data "icon_64.png:." \
-  --add-data "icon_128.png:." \
-  --add-data "icon_256.png:." \
-  --hidden-import weighting \
-  --hidden-import PySide6.QtPrintSupport \
-  --hidden-import PySide6.QtWebEngineWidgets \
-  --hidden-import PySide6.QtWebEngineCore \
-  --hidden-import PySide6.QtWebChannel \
-  --collect-all PySide6 \
-  yijing_main.py
+# Options and the runtime-only library exclusion (libgbm) live in the spec
+pyinstaller --noconfirm YiJingNavigatingChange.spec
 
 # ── Step 2: Flatpak structure ─────────────────────────────────────────────────
 rm -rf "$WORKDIR" "$REPO"
@@ -71,10 +104,15 @@ mkdir -p "$WORKDIR/files/bin" \
          "$SHARE/icons/hicolor/256x256/apps" \
          "$SHARE/icons/hicolor/128x128/apps" \
          "$SHARE/icons/hicolor/64x64/apps" \
-         "$SHARE/metainfo"
+         "$SHARE/metainfo" \
+         "$SHARE/licenses/${APP_ID}/simo_docs"
 
 cp dist/YiJingNavigatingChange "$WORKDIR/files/bin/"
 chmod +x "$WORKDIR/files/bin/YiJingNavigatingChange"
+
+# Licence texts and notices: the app's own, third-party ones, and the SIMO font documents
+cp LICENSE licenses/* "$SHARE/licenses/${APP_ID}/"
+cp fonts/simo_docs/* "$SHARE/licenses/${APP_ID}/simo_docs/"
 
 cp icon_256.png "$SHARE/icons/hicolor/256x256/apps/${APP_ID}.png"
 cp icon_128.png "$SHARE/icons/hicolor/128x128/apps/${APP_ID}.png"
@@ -110,7 +148,7 @@ cat > "$SHARE/metainfo/${APP_ID}.metainfo.xml" << META
     Wilhelm, Legge, Hatcher, the Chinese text, and the Ten Wings — with a
     reading journal, study wheel, commentaries, and history. Python/PySide6.</p>
   </description>
-  <releases><release version="${VERSION}" date="${BUILD_DATE}"/></releases>
+  <releases><release version="${VERSION}" date="${RELEASE_DATE}"/></releases>
 </component>
 META
 
@@ -135,7 +173,7 @@ command=YiJingNavigatingChange
 shared=ipc;
 sockets=wayland;fallback-x11;
 devices=dri;
-filesystems=home;
+filesystems=xdg-data/yijing:create;~/.local/share/yijing;
 META
 
 # ── Step 3: Export and bundle ─────────────────────────────────────────────────
@@ -152,8 +190,9 @@ echo "Bundle: ${BUNDLE} (version ${VERSION})"
 
 # ── Step 4: Install and run (only with --install / --run) ─────────────────────
 if [ "$INSTALL" -eq 1 ]; then
-  flatpak uninstall --user --noninteractive "$APP_ID" 2>/dev/null || true
-  flatpak install --user --noninteractive "${BUNDLE}"
+  # developer test install, per-user (project rule); users install system-wide (README).
+  # Remove it after testing: flatpak uninstall --user io.archerprojects.YiJingNavigatingChange
+  flatpak install --user --noninteractive --reinstall "${BUNDLE}"
   echo "Installed ${APP_ID}"
   if [ "$RUN" -eq 1 ]; then
     flatpak run "$APP_ID"

@@ -1,6 +1,6 @@
 """
 The YiJing (I Ching) — Navigating Change
-Version 1.1.0 — Monday 2 November 2026
+Version 1.1.2 — Tuesday 8 December 2026
 
 Python/PySide6 port of iching-0.2 by Jean Pierre Charalambos (2002).
 Coin casting engine from pyChing by Stephen M. Gava (1999-2006).
@@ -10,7 +10,8 @@ Port and redesign: rjv, 2026 — GNU GPL v3
 
 # ── Application Identity ──────────────────────────────────────────────────────
 APP_NAME    = "The YiJing (I Ching) — Navigating Change"
-APP_VER     = "1.1.0"
+APP_VER     = "1.1.2"
+APP_DATE    = "2026-12-08"   # release date (metainfo); set to the publish date at publish
 APP_DEV     = "archerprojects"
 APP_CONTACT = "archer.projects@proton.me"
 APP_ID      = "io.archerprojects.YiJingNavigatingChange"
@@ -43,108 +44,34 @@ def resource(rel):
 
 BOOK_DIR = resource("book")
 
-_READER_CSS = None
-def _reader_css():
-    """Reader stylesheet, loaded once from book/css/reader.css and injected
-    into every book/study page (legacy <LINK> tags are stripped at load)."""
-    global _READER_CSS
-    if _READER_CSS is None:
-        try:
-            with open(resource(os.path.join("book", "css", "reader.css")),
-                      encoding="utf-8") as f:
-                _READER_CSS = f.read()
-        except Exception:
-            _READER_CSS = ""
-    return _READER_CSS
-
-TRIGRAMS = {
-    1:("☰","Qián","Heaven",  "Creative",    "Father",      "Strong",      "乾"),
-    2:("☱","Duì", "Lake",    "Joyous",      "3rd Daughter","Open",        "兌"),
-    3:("☲","Lí",  "Fire",    "Clinging",    "2nd Daughter","Bright",      "離"),
-    4:("☳","Zhèn","Thunder", "Arousing",    "1st Son",     "Movement",    "震"),
-    5:("☴","Xùn", "Wind",    "Gentle",      "1st Daughter","Penetrating", "巽"),
-    6:("☵","Kǎn", "Water",   "Abysmal",     "2nd Son",     "Dangerous",   "坎"),
-    7:("☶","Gèn", "Mountain","Keeping Still","3rd Son",    "Resting",     "艮"),
-    8:("☷","Kūn", "Earth",   "Receptive",   "Mother",      "Yielding",    "坤"),
-}
-HEX_CHARS = {
-    1:"乾", 2:"坤", 3:"屯", 4:"蒙", 5:"需", 6:"訟", 7:"師", 8:"比",
-    9:"小畜",10:"履",11:"泰",12:"否",13:"同人",14:"大有",15:"謙",16:"豫",
-    17:"隨",18:"蠱",19:"臨",20:"觀",21:"噬嗑",22:"賁",23:"剝",24:"復",
-    25:"無妄",26:"大畜",27:"頤",28:"大過",29:"坎",30:"離",31:"咸",32:"恆",
-    33:"遯",34:"大壯",35:"晉",36:"明夷",37:"家人",38:"睽",39:"蹇",40:"解",
-    41:"損",42:"益",43:"夬",44:"姤",45:"萃",46:"升",47:"困",48:"井",
-    49:"革",50:"鼎",51:"震",52:"艮",53:"漸",54:"歸妹",55:"豐",56:"旅",
-    57:"巽",58:"兌",59:"渙",60:"節",61:"中孚",62:"小過",63:"既濟",64:"未濟",
-}
-LINE_TYPE_NAMES = {6:"Old Yin", 7:"Young Yang", 8:"Young Yin", 9:"Old Yang"}
-HEX_TABLE = {}
-def _build_hex_table():
-    data = [
-        (1,1,1),(2,8,8),(3,6,4),(4,7,6),(5,6,1),(6,1,6),(7,8,6),(8,6,8),
-        (9,5,1),(10,1,2),(11,8,1),(12,1,8),(13,1,3),(14,3,1),(15,8,7),(16,4,8),
-        (17,2,4),(18,7,5),(19,8,2),(20,5,8),(21,3,4),(22,7,3),(23,7,8),(24,8,4),
-        (25,1,4),(26,7,1),(27,7,4),(28,2,5),(29,6,6),(30,3,3),(31,2,7),(32,4,5),
-        (33,1,7),(34,4,1),(35,3,8),(36,8,3),(37,5,3),(38,3,2),(39,6,7),(40,4,6),
-        (41,7,2),(42,5,4),(43,2,1),(44,1,5),(45,2,8),(46,8,5),(47,2,6),(48,6,5),
-        (49,2,3),(50,3,5),(51,4,4),(52,7,7),(53,5,7),(54,4,2),(55,4,3),(56,3,7),
-        (57,5,5),(58,2,2),(59,5,6),(60,6,2),(61,5,2),(62,4,7),(63,6,3),(64,3,6),
-    ]
-    for hid,sup,inf in data: HEX_TABLE[(sup,inf)]=hid
-_build_hex_table()
-
-HEX_NAMES = {
-    1:"Qián — The Creative",2:"Kūn — The Receptive",3:"Zhūn — Difficulty",
-    4:"Méng — Youthful Folly",5:"Xū — Waiting",6:"Sòng — Conflict",
-    7:"Shī — The Army",8:"Bǐ — Union",9:"Xiǎo Xù — Small Taming",
-    10:"Lǚ — Treading",11:"Tài — Peace",12:"Pǐ — Standstill",
-    13:"Tóng Rén — Fellowship",14:"Dà Yǒu — Great Possession",
-    15:"Qiān — Modesty",16:"Yù — Enthusiasm",17:"Suí — Following",
-    18:"Gǔ — Work on the Decayed",19:"Lín — Approach",20:"Guān — Contemplation",
-    21:"Shì Hé — Biting Through",22:"Bì — Grace",23:"Bō — Splitting Apart",
-    24:"Fù — Return",25:"Wú Wàng — Innocence",26:"Dà Xù — Great Taming",
-    27:"Yí — Nourishment",28:"Dà Guò — Great Excess",29:"Kǎn — The Abysmal",
-    30:"Lí — The Clinging",31:"Xián — Influence",32:"Héng — Duration",
-    33:"Dùn — Retreat",34:"Dà Zhuàng — Great Power",35:"Jìn — Progress",
-    36:"Míng Yí — Darkening",37:"Jiā Rén — The Family",38:"Kuí — Opposition",
-    39:"Jiǎn — Obstruction",40:"Xiè — Deliverance",41:"Sǔn — Decrease",
-    42:"Yì — Increase",43:"Guài — Breakthrough",44:"Gòu — Coming to Meet",
-    45:"Cuì — Gathering",46:"Shēng — Pushing Upward",47:"Kùn — Oppression",
-    48:"Jǐng — The Well",49:"Gé — Revolution",50:"Dǐng — The Cauldron",
-    51:"Zhèn — The Arousing",52:"Gèn — Keeping Still",53:"Jiàn — Development",
-    54:"Guī Mèi — The Marrying Maiden",55:"Fēng — Abundance",56:"Lǚ — The Wanderer",
-    57:"Xùn — The Gentle",58:"Duì — The Joyous",59:"Huàn — Dispersion",
-    60:"Jié — Limitation",61:"Zhōng Fú — Inner Truth",62:"Xiǎo Guò — Small Excess",
-    63:"Jì Jì — After Completion",64:"Wèi Jì — Before Completion",
-}
+from hexdata import (TRIGRAMS, HEX_CHARS, HEX_NAMES, HEX_TABLE, LINE_TYPE_NAMES,
+                     validate_lines, trigram_id, relating_lines)
 
 # ══════════════════════════════════════════════════════════════════════════════
 # HEX MODEL
 # ══════════════════════════════════════════════════════════════════════════════
 class HexModel(QObject):
+    """Six line values, bottom-to-top, each 6, 7, 8 or 9 (rules in hexdata.py).
+    set_lines refuses anything else with ValueError."""
     changed = Signal()
-    def __init__(self):
-        super().__init__(); self.lines=[7,7,7,7,7,7]
+    def __init__(self, lines=None):
+        super().__init__(); self.lines=validate_lines(lines) if lines is not None else [7,7,7,7,7,7]
     def set_lines(self,lines):
-        self.lines=list(lines); self.changed.emit()
-    def inf_id(self): return self._tri_id(self.lines[0:3])
-    def sup_id(self): return self._tri_id(self.lines[3:6])
-    def _tri_id(self,three):
-        norm=[7 if v in (7,9) else 8 for v in three]
-        # keys are (is_yang) BOTTOM-TO-TOP: index 0 = bottom line
-        tmap={(True,True,True):1,(True,True,False):2,(True,False,True):3,
-              (True,False,False):4,(False,True,True):5,(False,True,False):6,
-              (False,False,True):7,(False,False,False):8}
-        return tmap.get(tuple(v==7 for v in norm),1)
-    def hex_id(self): return HEX_TABLE.get((self.sup_id(),self.inf_id()),1)
+        self.lines=validate_lines(lines); self.changed.emit()
+    def set_line(self,index,value):
+        """One cast line (index 0 = bottom)."""
+        lines=list(self.lines); lines[index]=value
+        self.lines=validate_lines(lines); self.changed.emit()
+    def inf_id(self): return trigram_id(self.lines[0:3])
+    def sup_id(self): return trigram_id(self.lines[3:6])
+    def hex_id(self): return HEX_TABLE[(self.sup_id(),self.inf_id())]
     def has_moving(self): return any(v in (6,9) for v in self.lines)
-    def relating_lines(self): return [7 if v==6 else 8 if v==9 else v for v in self.lines]
+    def relating_lines(self): return relating_lines(self.lines)
     def relating_id(self):
         if not self.has_moving(): return None
-        rel=HexModel(); rel.lines=self.relating_lines()
-        return HEX_TABLE.get((rel.sup_id(),rel.inf_id()),1)
+        return HexModel(self.relating_lines()).hex_id()
 
-from widgets import ZoomView, keep_window
+from widgets import ZoomView, keep_window, book_page_html
 from journal import load_users, add_user, StoreError, store_warning, load_profile, save_profile
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -194,6 +121,10 @@ class HexDisplay(QWidget):
         self._rel_widget, self._rel_title, self._rel_lines, \
             self._rel_tri, self._rel_read_btn = self._make_col()
         self._rel_widget.setVisible(False)
+        # connected once; refresh() sets which hexagram each button reads
+        self._prim_hid = self._rel_hid = 1
+        self._prim_read_btn.clicked.connect(lambda: self.read_hex.emit(self._prim_hid))
+        self._rel_read_btn.clicked.connect(lambda: self.read_hex.emit(self._rel_hid))
         main.addWidget(self._rel_widget, 0)
 
         main.addStretch(1)
@@ -334,10 +265,7 @@ class HexDisplay(QWidget):
         for di, mi in enumerate(range(5,-1,-1)):
             self._prim_lines[di].set_value(self.hex.lines[mi])
         self._fill_trig(self._prim_tri, self.hex.sup_id(), self.hex.inf_id())
-        self._prim_read_btn.setEnabled(True)
-        try: self._prim_read_btn.clicked.disconnect()
-        except: pass
-        self._prim_read_btn.clicked.connect(lambda: self.read_hex.emit(hid))
+        self._prim_hid=hid; self._prim_read_btn.setEnabled(True)
         has_mov = self.hex.has_moving()
         self._arrow.setVisible(has_mov)
         self._rel_widget.setVisible(has_mov)
@@ -349,12 +277,9 @@ class HexDisplay(QWidget):
             rel_lines = self.hex.relating_lines()
             for di, mi in enumerate(range(5,-1,-1)):
                 self._rel_lines[di].set_value(rel_lines[mi])
-            rel = HexModel(); rel.lines = rel_lines
+            rel = HexModel(rel_lines)
             self._fill_trig(self._rel_tri, rel.sup_id(), rel.inf_id())
-            self._rel_read_btn.setEnabled(True)
-            try: self._rel_read_btn.clicked.disconnect()
-            except: pass
-            self._rel_read_btn.clicked.connect(lambda: self.read_hex.emit(rid))
+            self._rel_hid=rid; self._rel_read_btn.setEnabled(True)
         self._emit_width()
 
     def clear(self):
@@ -453,21 +378,8 @@ class BookBrowser(QWidget):
         self._load_file(path)
 
     def _load_file(self,path):
-        if not os.path.exists(path):
-            self.browser.setHtml(f"<p style='color:red'>Not found:<br>{path}</p>"); return
-        try:
-            with open(path,"r",encoding="utf-8",errors="replace") as f: html=f.read()
-        except Exception as e:
-            self.browser.setHtml(f"<p style='color:red'>{e}</p>"); return
-        css=_reader_css()
-        html=re.sub(r'<LINK[^>]*>','',html,flags=re.IGNORECASE)
-        html=html.replace("</head>",f"<style>{css}</style></head>",1)
-        if path.endswith("_0.html") and f"hex{self._current_hex_id}_0" in path:
-            try:
-                from hexfig import inject_hex_figure
-                html=inject_hex_figure(html,self._current_hex_id,size=28)
-            except Exception: pass
         from PySide6.QtCore import QUrl
+        html=book_page_html(path,BOOK_DIR,self._current_hex_id)
         self.browser.setHtml(html,QUrl.fromLocalFile(os.path.dirname(path)+os.sep))
 
     def _on_navigation(self,request):
@@ -1310,7 +1222,7 @@ class MainWindow(QMainWindow):
         self._cast_panel.reset()
         self._cast_panel.setEnabled(True)
         self._hex_display.clear()
-        self.hex.lines=[7,7,7,7,7,7]
+        self.hex.lines=[7,7,7,7,7,7]          # fresh reading; no signal until a line is cast
         for b in self._browsers.values():
             b.set_active(True)
         self._right_stack.setCurrentIndex(1)
@@ -1451,15 +1363,7 @@ class MainWindow(QMainWindow):
         path=os.path.join(BOOK_DIR,"en","wilhelm",f"hex{hex_id}",f"hex{hex_id}_0.html")
         if not os.path.exists(path):
             self._status_bar.showMessage(f"File not found for hex {hex_id}",3000); return
-        try:
-            with open(path,"r",encoding="utf-8",errors="replace") as f: html=f.read()
-        except Exception as e: html=f"<p style='color:red'>{e}</p>"
-        css=_reader_css()
-        html=re.sub(r'<LINK[^>]*>','',html,flags=re.IGNORECASE)
-        html=html.replace("</head>",f"<style>{css}</style></head>",1)
-        try:
-            from hexfig import inject_hex_figure; html=inject_hex_figure(html,hex_id,size=28)
-        except Exception: pass
+        html=book_page_html(path,BOOK_DIR,hex_id)
         self._set_mode_reader(html,QUrl.fromLocalFile(
             os.path.join(BOOK_DIR,"en","wilhelm",f"hex{hex_id}")+os.sep),from_study=from_study)
         self._status_bar.showMessage(f"Hexagram {hex_id} — {HEX_NAMES.get(hex_id,'')}",6000)
@@ -1485,19 +1389,29 @@ class MainWindow(QMainWindow):
             b.load_hex_id(hex_id)
         self._status_bar.showMessage(f"Reading:  Hexagram {hex_id} — {HEX_NAMES.get(hex_id,'')}",4000)
 
-    def _on_line_cast(self,line_idx,value,coin_vals):
+    def _on_line_cast(self,line_idx,value,detail):
+        # detail: coins -> the three faces; yarrow -> [east, west, set aside] per division
         self._cast_started=True
         self._right_stack.setCurrentIndex(1)
-        self.hex.lines[line_idx]=value
-        self.hex.changed.emit()
+        self.hex.set_line(line_idx,value)
+        if line_idx==0: self._cast_detail=[None]*6     # lines arrive bottom to top
+        self._cast_detail[line_idx]=list(detail)
         t=LINE_TYPE_NAMES.get(value,"")
-        how=("stalks" if self._cast_panel.cast_method()=="yarrow" else "coins")
-        self._status_bar.showMessage(
-            f"Line {line_idx+1} cast — {how}: {', '.join(str(c) for c in coin_vals)} = {value} ({t})",4000)
+        if self._cast_panel.cast_method()=="yarrow":
+            shown="stalks: "+", ".join(f"{e}|{w} → {a}" for e,w,a in detail)
+        else:
+            shown="coins: "+", ".join(str(c) for c in detail)
+        self._status_bar.showMessage(f"Line {line_idx+1} cast — {shown} = {value} ({t})",4000)
 
     def _on_cast_done(self):
         self._cast_complete=True
         self._moment_data["cast_method"]=self._cast_panel.cast_method()   # read by both journal save paths
+        detail=getattr(self,"_cast_detail",None)
+        if self._moment_data["cast_method"] in ("coin","yarrow") and detail and None not in detail:
+            self._moment_data["cast_detail"]=detail
+        else:
+            self._moment_data.pop("cast_detail",None)               # manual cast: no faces or stalks
+        self._cast_detail=None
         lines=self._cast_panel.get_lines()
         self.hex.set_lines(lines)
         hid=self.hex.hex_id()
@@ -1800,7 +1714,7 @@ class ManualCastDialog(QWidget):
 
     def _update_preview(self):
         lines=[s['value'] for s in self._selectors]
-        hm=HexModel(); hm.lines=lines
+        hm=HexModel(lines)
         hid=hm.hex_id(); moving=[i+1 for i,v in enumerate(lines) if v in (6,9)]
         mv=f"  Moving: {moving}" if moving else "  No moving lines"
         self._preview.setText(f"{HEX_CHARS.get(hid,'')} {hid}. {HEX_NAMES.get(hid,'')}{mv}")
@@ -1812,8 +1726,20 @@ class ManualCastDialog(QWidget):
 # ══════════════════════════════════════════════════════════════════════════════
 # ENTRY POINT
 # ══════════════════════════════════════════════════════════════════════════════
+def software_switch(argv,env):
+    """--software: Chromium draws the pages without the GPU (--disable-gpu), for
+    machines where the graphics driver and the Flatpak GL extension don't match.
+    Adds the flag to QTWEBENGINE_CHROMIUM_FLAGS, keeping any already set, and
+    returns the arguments without the switch, so Qt never sees it."""
+    if "--software" not in argv: return list(argv)
+    flags=env.get("QTWEBENGINE_CHROMIUM_FLAGS","").split()
+    if "--disable-gpu" not in flags: flags.append("--disable-gpu")
+    env["QTWEBENGINE_CHROMIUM_FLAGS"]=" ".join(flags)
+    return [a for a in argv if a!="--software"]
+
 def main():
-    app=QApplication(sys.argv)
+    argv=software_switch(sys.argv,os.environ)    # before QApplication: Chromium reads the flags at start
+    app=QApplication(argv)
     app.setApplicationName(APP_NAME); app.setApplicationVersion(APP_VER)
     app.setDesktopFileName(APP_ID)   # links the window to its .desktop launcher (panel icon, Wayland app_id)
     icon=QIcon()
@@ -1834,6 +1760,15 @@ def main():
     palette.setColor(QPalette.Highlight,QColor("#515150"))
     palette.setColor(QPalette.HighlightedText,QColor("#ffffff"))
     app.setPalette(palette)
+    from journal import acquire_app_lock, move_old_data
+    moved=move_old_data()            # once: follows XDG_DATA_HOME if it points elsewhere
+    if moved: QMessageBox.information(None,APP_NAME,moved)
+    app_lock=acquire_app_lock()      # held until the app ends; two copies would overwrite each other's journal
+    if app_lock is None:
+        QMessageBox.information(None,APP_NAME,
+            "The YiJing — Navigating Change is already open. Please use the window that is "
+            "already open: a second copy could overwrite your journal.")
+        sys.exit(0)
     win=MainWindow(); win.show(); sys.exit(app.exec())
 
 if __name__=="__main__":
