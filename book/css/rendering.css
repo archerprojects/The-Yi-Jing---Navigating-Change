@@ -1,0 +1,14 @@
+/* The YiJing — Navigating Change
+   rendering.css — Version 1.2.0 — Wednesday 23 December 2026
+   The master rendering's own pages (Study tab "Navigating Change"), added after reader.css:
+   .zh for a full line of Chinese at the head of the Image, Oracle and Small Image;
+   a.src for the source letter, large and bracketed, [B], the only attribution in the Commentary;
+   each opens that source's own page;
+   p.distilled for the distilled line under the Oracle, set off in italic. */
+
+a.src{font-size:1em;font-weight:bold;color:#1a1a6a;text-decoration:none;white-space:nowrap;}
+a.src:hover,a.src:focus{color:#8a1a1a;text-decoration:underline;}
+
+.zh{font-family:'AR PL UKai CN',serif;font-size:1.25em;letter-spacing:0.05em;}
+
+p.distilled{font-style:italic;margin:0.6em 0 0.2em 1.5em;padding-left:0.6em;border-left:2px solid #1a1a6a;}

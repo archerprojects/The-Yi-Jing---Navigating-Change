@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 hexfig.py — SVG hexagram figure generator
 
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 """
 

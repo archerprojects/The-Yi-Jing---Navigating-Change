@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/test_journal.py — Journal storage, records, cast detail and moon phase (audit C03, C04, D03, E02, E03, E04, E05, E06, E08, E09)
 
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 
 Every test runs with HOME pointed at a new empty folder.

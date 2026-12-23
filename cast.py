@@ -5,7 +5,7 @@ cast.py — Casting panel, coin and yarrow widgets
 Imported lazily by yijing_main.py — never at module level.
 LineWidget imported directly by HexDisplay.
 
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 """
 

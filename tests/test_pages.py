@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/test_pages.py — Every book page through the shared loader (audit B03, F01, F03, F04; Legge text)
 
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 """
 
@@ -16,20 +16,58 @@ BOOK = os.path.join(APP_DIR, "book")
 class TestPages(unittest.TestCase):
     def test_every_page_loads_styled(self):
         with open(os.path.join(BOOK, "css", "reader.css"), encoding="utf-8") as f:
-            css = f.read()
+            reader = f.read()
+        with open(os.path.join(BOOK, "css", "rendering.css"), encoding="utf-8") as f:
+            rendering = f.read()
+        link = '<link rel="stylesheet" href="../../../css/{}.css" type="text/css">'
         pages = sorted(glob.glob(os.path.join(BOOK, "en", "*", "hex*", "*.html")))
         self.assertGreater(len(pages), 2000)
         for path in pages:
             m = re.search(r"hex(\d+)_", os.path.basename(path))
             html = book_page_html(path, BOOK, int(m.group(1)))
+            master = os.sep + os.path.join("en", "master") + os.sep in path   # 1.1.4: our rendering
+            css = reader + rendering if master else reader
             self.assertIn(f"<style>{css}</style>", html, path)
             self.assertNotRegex(html.replace(css, ""), re.compile(r"<link", re.I), path)
             with open(path, encoding="utf-8") as f:              # F03: on disk, each page links reader.css
-                self.assertEqual(re.findall(r"<link[^>]*>", f.read(), re.I),
-                                 ['<link rel="stylesheet" href="../../../css/reader.css" type="text/css">'], path)
+                links = re.findall(r"<link[^>]*>", f.read(), re.I)
+            if master:                                           # 1.1.5: every page is written
+                self.assertEqual(links, [link.format("reader"), link.format("rendering")], path)
+            else:
+                self.assertEqual(links, [link.format("reader")], path)
             self.assertNotIn("�", html, path)
             if path.endswith("_0.html") and 'class="title"' in html:
                 self.assertIn("<svg", html, path)
+
+    def test_master_rendering_pages(self):
+        # 1.1.5: every page of our rendering is present and written, each with one distilled line under the Oracle
+        master = os.path.join(BOOK, "en", "master")
+        for hid in range(1, 65):
+            names = [f"hex{hid}_{s}.html" for s in range(7)] + ([f"hex{hid}_all.html"] if hid in (1, 2) else [])
+            self.assertEqual(sorted(os.listdir(os.path.join(master, f"hex{hid}"))), sorted(names), hid)
+        written = 0
+        for path in glob.glob(os.path.join(master, "hex*", "*.html")):
+            with open(path, encoding="utf-8") as f:
+                page = f.read()
+            text = re.sub(r"<!--.*?-->|<[^>]+>", " ", page, flags=re.S).split()
+            self.assertIn('class="title"', page, path)
+            self.assertNotIn("Coming soon", " ".join(text), path)
+            self.assertEqual(page.count('<p class="distilled">'), 1, path)
+            self.assertNotRegex(page, r">\s*-&gt; ", path)          # the marker never shows
+            written += 1
+            for href in re.findall(r'<a class="src" href="([^"]+)"', page):   # each letter opens its source
+                self.assertRegex(href, r"^\.\./\.\./\.\./\.\./content/sources/[A-L]\.html$", path)
+                self.assertTrue(os.path.exists(os.path.normpath(os.path.join(os.path.dirname(path), href))), href)
+            self.assertNotIn("target=", page, path)                # opens in the same view
+        self.assertEqual(written, 450)
+
+    def test_master_rendering_figure_on_every_page(self):
+        # 1.1.4: in the reader, our rendering shows the hexagram figure on every page; the others on the overview
+        for n in ("0", "2", "6"):
+            html = book_page_html(os.path.join(BOOK, "en", "master", "hex3", f"hex3_{n}.html"), BOOK, 3)
+            self.assertEqual(html.count("<svg"), 1, n)
+        self.assertNotIn("<svg", book_page_html(os.path.join(BOOK, "en", "wilhelm", "hex3", "hex3_2.html"), BOOK, 3))
+        self.assertEqual(book_page_html(os.path.join(BOOK, "en", "master", "hex20", "hex20_2.html"), BOOK, 20).count("<svg"), 1)
 
     def test_legge_line_statements_say_line(self):
         # Legge 1882 writes "The second line, divided"; no editor's [six]/[nine] markers

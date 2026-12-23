@@ -1,6 +1,6 @@
 # AR PL UKai CN — notice of modification
 
-**Version 1.1.2 — Tuesday 8 December 2026**
+**Version 1.2.0 — Wednesday 23 December 2026**
 
 `ukai_yijing.ttf` is a modified copy of the AR PL UKai CN font (font version
 0.2.20080216). Section 2(a) of the Arphic Public License asks for a notice stating

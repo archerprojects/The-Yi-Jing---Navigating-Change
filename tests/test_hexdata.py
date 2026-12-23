@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/test_hexdata.py — Hexagrams, trigrams and changing lines (audit B04, B05, C01)
 
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 """
 

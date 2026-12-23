@@ -1,5 +1,5 @@
 /* The YiJing — Navigating Change
-   reader.css — Version 1.1.2 — Tuesday 8 December 2026
+   reader.css — Version 1.2.0 — Wednesday 23 December 2026
    Injected into every book page by widgets.book_page_html(): the main reader,
    the study view and the journal reader. Legacy <LINK> tags in the page HTML are
    stripped at load; this file is the single stylesheet for all three readers.

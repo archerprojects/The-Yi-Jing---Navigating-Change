@@ -5,7 +5,7 @@ widgets.py — Shared widget classes and the book-page loader
 Imported by both yijing_main.py and journal.py.
 No circular dependencies.
 
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 """
 
@@ -32,10 +32,10 @@ def keep_window(owner, win):
 # ══════════════════════════════════════════════════════════════════════════════
 _CSS_CACHE = {}
 
-def _reader_css(book_dir):
-    """book/css/reader.css, read once. If it is missing the pages still show,
-    unstyled, and the reason is printed."""
-    path = os.path.join(book_dir, "css", "reader.css")
+def _reader_css(book_dir, name="reader.css"):
+    """book/css/<name> (reader.css; rendering.css for the master rendering), read once.
+    If it is missing the pages still show, unstyled, and the reason is printed."""
+    path = os.path.join(book_dir, "css", name)
     if path not in _CSS_CACHE:
         try:
             with open(path, encoding="utf-8") as f:
@@ -51,8 +51,8 @@ def _error_page(message, path):
 
 def book_page_html(path, book_dir, hex_id=None):
     """A book page ready for setHtml: the legacy <LINK> tags stripped, reader.css
-    injected, and the hexagram figure added to the title of an overview page
-    (hex<N>_0.html) when hex_id is N. Pages are read as strict UTF-8: a damaged
+    injected (and rendering.css on the master rendering's pages), and the hexagram figure added to the title of an overview page
+    (hex<N>_0.html; on the master rendering, every page) when hex_id is N. Pages are read as strict UTF-8: a damaged
     page shows an error naming it instead of quietly changed text."""
     if not os.path.exists(path):
         return _error_page("Page not found:", path)
@@ -65,8 +65,15 @@ def book_page_html(path, book_dir, hex_id=None):
     except OSError as e:
         return _error_page(f"This page could not be read: {e.strerror}", path)
     page = re.sub(r'<LINK[^>]*>', '', page, flags=re.IGNORECASE)
-    page = page.replace("</head>", f"<style>{_reader_css(book_dir)}</style></head>", 1)
-    if hex_id is not None and os.path.basename(path) == f"hex{hex_id}_0.html":
+    css = _reader_css(book_dir)
+    master = os.path.normpath(path).startswith(
+        os.path.normpath(os.path.join(book_dir, "en", "master")) + os.sep)
+    if master:                                              # the master rendering's own styles
+        css += _reader_css(book_dir, "rendering.css")
+    page = page.replace("</head>", f"<style>{css}</style></head>", 1)
+    name = os.path.basename(path)
+    if hex_id is not None and (name == f"hex{hex_id}_0.html"
+                               or (master and name.startswith(f"hex{hex_id}_"))):   # ours: every page
         from hexfig import inject_hex_figure
         page = inject_hex_figure(page, hex_id, size=28)
     return page

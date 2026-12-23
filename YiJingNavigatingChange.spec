@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 # ══════════════════════════════════════════════════════════════════════════════
 # The YiJing (I Ching) — Navigating Change — PyInstaller spec
-# Version 1.1.2 — Tuesday 8 December 2026
+# Version 1.2.0 — Wednesday 23 December 2026
 # build.sh step 1 runs: pyinstaller --noconfirm YiJingNavigatingChange.spec
 # Same options build.sh used to pass on the command line, plus one exclusion:
 # libgbm.so.1 is NOT packed. Inside the Flatpak, a copy taken from the build host

@@ -2,7 +2,7 @@
 coin_images.py — Chinese cash coin animation frames
 Image data: Copyright (C) 1999-2006 Stephen M. Gava (pyChing), GPL-2.0-or-later
 Adapted for The YiJing — Navigating Change by archerprojects, 2026, GPL-3.0-or-later
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 """
 
 # COIN_FRAMES: animation frames 0-13, then yin(tails), yang(heads), blank

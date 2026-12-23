@@ -1,6 +1,6 @@
 # The YiJing — Navigating Change: Third-party licences
 
-**Version 1.1.2 — Tuesday 8 December 2026**
+**Version 1.2.0 — Wednesday 23 December 2026**
 
 This folder holds the licence texts and notices for the parts of the app that come
 from others. `build.sh` copies it into the Flatpak at

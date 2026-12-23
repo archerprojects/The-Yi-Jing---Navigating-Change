@@ -1,10 +1,11 @@
 # The YiJing (I Ching) — Navigating Change
 
 A desktop oracle for consulting the YiJing (I Ching) — 易經, "The Book of Changes" —
-Cast a hexagram by coin or yarrow stalk, read it across three classic translations,
-and keep a private reading journal — all in one offline Linux application.
+Cast a hexagram by coin or yarrow stalk, read it across three classic translations and
+the app's own book, *Navigating Change*, and keep a private reading journal — all in one
+offline Linux application.
 
-**Version:** 1.1.2 — Tuesday 8 December 2026
+**Version:** 1.2.0 — Wednesday 23 December 2026
 **Flatpak ID:** `io.archerprojects.YiJingNavigatingChange`
 **Platform:** Linux (Flatpak) · x86_64 · tested on X11; Wayland is enabled but not yet tested
 **Developer:** archerprojects — <archer.projects@proton.me> · GitHub [@archerprojects](https://github.com/archerprojects)
@@ -24,6 +25,9 @@ is read for insight.
 authentically, presents the reading clearly, and records it, without needing a
 network connection or any external service.
 
+Its own book, *Navigating Change*, distills the intent of each passage from the sources, in language people now will understand and hear.
+How it is distilled is in [`DISTILLATION.md`](DISTILLATION.md).
+
 ## Features
 
 - **Two casting methods.** Coin toss (the four line types fall 1, 3, 3 and 1 times in 8)
@@ -37,7 +41,15 @@ network connection or any external service.
 - **Manual cast entry.** Cast off-screen with real coins or stalks, then enter the
   six lines by hand — the reading flows through the same question form, readers,
   and journal entry as a live cast.
-- **Five reading sources.** Richard Wilhelm (in our own English rendering of his
+- **Navigating Change, the app's own book.** All 64 hexagrams distilled from the sources —
+  the Ten Wings, the classical commentators, Legge, Wilhelm and modern scholarship — into
+  present-day language: for each hexagram and line, the Chinese, the Image, the Oracle with a
+  distilled line that drives home its intent, the Small Image, a Reading, and a Commentary
+  that shows the evidence, every source cited by letter and opening its own page. It opens
+  first in every reading, in Study and in the journal, beside Wilhelm, Legge, Hatcher, 中文 and
+  the Ten Wings to compare it with.
+  How it is written is in [`DISTILLATION.md`](DISTILLATION.md).
+- **Five reading sources beside it.** Richard Wilhelm (in our own English rendering of his
   German), James Legge, and Bradford Hatcher — plus the original Chinese text (中文)
   of the Zhouyi and the Ten Wings (十翼) commentaries in Chinese with Legge's
   translation — switchable per reading, with a full book reader panel.
@@ -69,8 +81,8 @@ network connection or any external service.
 
 ![Casting screen](screenshots/casting.jpg)
 
-*A completed reading — Hexagram 7 (師 Shī, The Army) with a moving third line,
-changing to Hexagram 3 (屯 Zhūn, Difficulty):*
+*A completed reading, opening in Navigating Change — Hexagram 15 (謙 Qiān, Modesty)
+with four moving lines, changing to Hexagram 41 (損 Sǔn, Decrease):*
 
 ![Completed reading](screenshots/reading.jpg)
 
@@ -97,7 +109,7 @@ sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flat
 **2. The YiJing (to install, and to update).**
 
 > [!TIP]
-> Download the `.flatpak` file (for example `YiJingNavigatingChange-1.1.0-x86_64.flatpak`)
+> Download the `.flatpak` file (for example `YiJingNavigatingChange-1.2.0-x86_64.flatpak`)
 > from the **Assets** list at the bottom of the latest release:
 > https://github.com/archerprojects/The-Yi-Jing---Navigating-Change/releases/latest
 >
@@ -177,7 +189,13 @@ stored locally per profile.
 | `hexfig.py` | SVG hexagram-figure injection into book HTML. |
 | `widgets.py` | `ZoomView` (a `QWebEngineView` subclass with Ctrl+wheel zoom) and `book_page_html`, the one page loader used by every reader. |
 | `book/css/reader.css` | The reader stylesheet, injected into every book and study page. |
+| `book/css/rendering.css` | The stylesheet of *Navigating Change*'s own pages: the Chinese lines, the distilled line, the source letters. |
+| `book/en/master/` | *Navigating Change*: 450 pages, the overview and six lines of each hexagram, plus the extra line of 1 and 2. |
+| `content/sources/` | The twelve source pages A–L that the Commentary's letters open. |
 | `tests/` | Automated tests (Python's `unittest`); see Building → Tests. |
+| `tools/` | Translation pack tools, `pack_start.py` and `pack_check.py`: standard-library Python, not part of the app or the bundle; see Translation packs. |
+| `TRANSLATION_PACKS.md` | The rules for making a translation pack; installed with the Flatpak in `share/doc/`. |
+| `DISTILLATION.md` | The rules *Navigating Change* is distilled by, and its voice; installed with the Flatpak in `share/doc/`. |
 | `licenses/` | Third-party licence texts and notices, installed with the Flatpak. |
 | `requirements.txt` | The exact Python packages of the build environment. |
 | `build.sh` | Build script. Reads version and app ID from `yijing_main.py`; produces the PyInstaller bundle and the Flatpak. |
@@ -187,7 +205,8 @@ stored locally per profile.
 The following assets are bundled into the Flatpak at build time and are **required to
 build a working application**:
 
-- `book/`, `content/` — reader sources (Wilhelm, Legge, Hatcher, 中文, Ten Wings),
+- `book/`, `content/` — reader sources (Navigating Change, Wilhelm, Legge, Hatcher, 中文,
+  Ten Wings),
   the reader stylesheet, and study content
 - `opening_image.png` — artwork
 - `ukai_yijing.ttf` — AR PL UKai CN subset (CJK body text)
@@ -275,6 +294,22 @@ After installation:
 flatpak run io.archerprojects.YiJingNavigatingChange
 ```
 
+### Translation packs
+
+Anyone may translate *Navigating Change* into another language as a translation pack.
+[`TRANSLATION_PACKS.md`](TRANSLATION_PACKS.md) gives the rules: the Image, Oracle and Small Image
+are translated directly from the Chinese, never from a translation; every other section is
+translated from *Navigating Change* with all its citations kept; a pack is GPL-3.0-or-later
+and has one author, who puts their name to its declaration.
+Start and check a pack with:
+
+```sh
+python3 tools/pack_start.py es ../navigating-change-es --author "Your Name"
+python3 tools/pack_check.py ../navigating-change-es --zip
+```
+
+The app reads packs from version 1.3.0.
+
 ---
 
 ## Credits & Licensing
@@ -296,6 +331,9 @@ licence text is in [`LICENSE`](LICENSE).
 | 青柳衡山 (Aoyagi Kōzan) / SIMO | Aoyagi Reisho SIMO font (headings) | Free for any use (author's terms; docs bundled in `fonts/simo_docs/`) |
 | — | Zhouyi base text, 卦辭/爻辭 (Chinese Wikisource & ctext.org, pulled 2026-06) | Public domain |
 | — | Ten Wings 十翼, Chinese text (ctext.org, pulled 2026-06) | Public domain |
+| — | *Navigating Change*, the app's own book of the 64 hexagrams, distilled from the sources (2026) | GPL-3.0-or-later |
+| Wang Bi, Kong Yingda, Cheng Yi, Zhu Xi, Liu Yiming | The classical commentaries quoted in *Navigating Change* (sources B–F) | Public domain |
+| Richard Rutt; Edward L. Shaughnessy; Bradford Hatcher; Alfred Huang | Modern studies cited in *Navigating Change* (sources I–L) for their ideas only, in our own words, never quoted | © their authors and publishers |
 | rjv | Python/PySide6 port, redesign, content (2026) | GPL-3.0-or-later |
 
 The coin animation frames in `coin_images.py` are the original pyChing image data by

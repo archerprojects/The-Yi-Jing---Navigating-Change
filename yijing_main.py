@@ -1,6 +1,6 @@
 """
 The YiJing (I Ching) — Navigating Change
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 
 Python/PySide6 port of iching-0.2 by Jean Pierre Charalambos (2002).
 Coin casting engine from pyChing by Stephen M. Gava (1999-2006).
@@ -10,20 +10,23 @@ Port and redesign: rjv, 2026 — GNU GPL v3
 
 # ── Application Identity ──────────────────────────────────────────────────────
 APP_NAME    = "The YiJing (I Ching) — Navigating Change"
-APP_VER     = "1.1.2"
-APP_DATE    = "2026-12-08"   # release date (metainfo); set to the publish date at publish
+APP_VER     = "1.2.0"
+APP_DATE    = "2026-12-23"   # release date (metainfo); set to the publish date at publish
 APP_DEV     = "archerprojects"
 APP_CONTACT = "archer.projects@proton.me"
 APP_ID      = "io.archerprojects.YiJingNavigatingChange"
 APP_LICENSE = "GPL-3.0-or-later"
-# Reader sources: (key, book-dir author, tab label)
+# Reader sources: (key, book-dir author, tab label); the app's own book first,
+# then the others to compare it with — in the cast reading and in Study alike
 SOURCES = [
+    ("master",   "master",   "Navigating Change"),
     ("wilhelm",  "wilhelm",  "Wilhelm"),
     ("legge",    "legge",    "Legge"),
     ("hatcher",  "hatcher",  "Hatcher"),
     ("zhongwen", "zhongwen", "中文"),
     ("wings",    "wings",    "Ten Wings / 十翼"),
 ]
+STUDY_SOURCES = SOURCES
 # ─────────────────────────────────────────────────────────────────────────────
 
 import sys, os, re
@@ -295,8 +298,11 @@ class HexDisplay(QWidget):
 # BOOK BROWSER
 # ══════════════════════════════════════════════════════════════════════════════
 class BookBrowser(QWidget):
-    def __init__(self, hex_model, author="wilhelm", parent=None):
+    hex_link=Signal(int)   # with link_signal: a link to another hexagram was followed
+
+    def __init__(self, hex_model, author="wilhelm", parent=None, link_signal=False):
         super().__init__(parent); self.hex=hex_model; self._author=author
+        self._link_signal=link_signal   # Study: another hexagram opens in every tab, not this one alone
         self._current_hex_id=1; self._section=0; self._active=False
         self._build()
         hex_model.changed.connect(self._on_hex_changed)
@@ -393,6 +399,8 @@ class BookBrowser(QWidget):
         """Open a linked book page as this reader's own position, so the label,
         the figure and Prev/Next follow the linked hexagram."""
         m=re.search(r'hex(\d+)/(hex\1_(?:\d|all)\.html)$',path.replace(os.sep,'/'))
+        if m and self._link_signal and int(m.group(1))!=self._current_hex_id:
+            self.hex_link.emit(int(m.group(1))); return
         author_dir=os.path.normpath(os.path.join(BOOK_DIR,"en",self._author))
         if m and os.path.normpath(os.path.dirname(os.path.dirname(path)))==author_dir:
             self._current_hex_id=int(m.group(1)); pages=self._pages()
@@ -1062,7 +1070,26 @@ class MainWindow(QMainWindow):
         self._reader_browser=ZoomView()
         self._reader_browser.page().navigationRequested.connect(self._on_reader_navigation)
         self._main_stack.addWidget(self._with_back_bar(self._reader_browser))
-        self._reader_back_btn=self._back_btns[-1]
+
+        # Index 2: Study reader — a chosen hexagram, full window, in every translation,
+        # the app's own (Navigating Change) first.
+        # Its own model, so a cast never moves it and it never moves the cast.
+        self._study_hex=HexModel()
+        self._study_tabs=QTabWidget()
+        self._study_tabs.setStyleSheet(
+            "QTabBar::tab{padding:8px 22px;min-width:80px;"
+            "background:#eeeeec;color:#555555;"
+            "border-radius:4px 4px 0 0;margin-right:2px;}"
+            "QTabBar::tab:selected{background:#515150;color:#fff;font-weight:bold;}")
+        self._study_browsers={}
+        for key,author,label in STUDY_SOURCES:
+            b=BookBrowser(self._study_hex,author=author,link_signal=True)
+            b.hex_link.connect(self._show_study_hex)
+            self._study_browsers[key]=b
+            self._study_tabs.addTab(b,label)
+        self._study_reader=self._with_back_bar(self._study_tabs)
+        self._study_back_btn=self._back_btns[-1]
+        self._main_stack.addWidget(self._study_reader)
         vl.addWidget(self._main_stack,1)
         self._status_bar=QStatusBar(); self.setStatusBar(self._status_bar)
         self._tabs.tabBar().setVisible(False)
@@ -1146,14 +1173,14 @@ class MainWindow(QMainWindow):
 
     def _back_to_reading(self):
         if self._main_stack.currentIndex()==0: return
-        if self._back_to_study and self._main_stack.currentIndex()==1:
+        if self._back_to_study and self._main_stack.currentWidget() is self._study_reader:
             self._set_mode_study(); return
         self._main_stack.setCurrentIndex(0); self._mode=self._return_mode; self.update()
 
-    def _set_mode_reader(self,html,base_url=None,from_study=False):
+    def _set_mode_reader(self,html,base_url=None):
+        """A content page (User Guide, treatises, About) in the single full reader."""
         self._leave_main_screen()
-        self._back_to_study=from_study
-        if from_study: self._reader_back_btn.setText("◀  Back to the Wheel")
+        self._back_to_study=False
         self._mode=self.MODE_READER
         if base_url: self._reader_browser.setHtml(html,base_url)
         else: self._reader_browser.setHtml(html)
@@ -1350,38 +1377,41 @@ class MainWindow(QMainWindow):
         self._leave_main_screen(); self._back_to_study=False
         if self._study_page is None:
             self._study_page=self._with_back_bar(self._build_study_page())
-            self._main_stack.addWidget(self._study_page)   # index 2
+            self._main_stack.addWidget(self._study_page)   # index 3
             self._leave_main_screen()                      # label the new bar's button too
         self._mode=self.MODE_STUDY
         self._main_stack.setCurrentWidget(self._study_page)
         self._status_bar.showMessage("Study:  spin, drag, or click the wheel",5000)
 
     def _show_study_hex(self,hex_id):
-        from PySide6.QtCore import QUrl
-        from_study=(self._study_page is not None
-                    and self._main_stack.currentWidget() is self._study_page)
-        path=os.path.join(BOOK_DIR,"en","wilhelm",f"hex{hex_id}",f"hex{hex_id}_0.html")
-        if not os.path.exists(path):
+        """Open a hexagram full window in every translation (Wheel, Trigram Lookup,
+        journal, hexagram links). Each new hexagram starts from the beginning:
+        the first tab, at the overview."""
+        if not os.path.exists(os.path.join(BOOK_DIR,"en","wilhelm",f"hex{hex_id}",f"hex{hex_id}_0.html")):
             self._status_bar.showMessage(f"File not found for hex {hex_id}",3000); return
-        html=book_page_html(path,BOOK_DIR,hex_id)
-        self._set_mode_reader(html,QUrl.fromLocalFile(
-            os.path.join(BOOK_DIR,"en","wilhelm",f"hex{hex_id}")+os.sep),from_study=from_study)
+        here=self._main_stack.currentWidget()
+        on_view=here is self._study_reader
+        from_study=((self._study_page is not None and here is self._study_page)
+                    or (on_view and self._back_to_study))
+        if not on_view: self._leave_main_screen()
+        self._back_to_study=from_study
+        if from_study: self._study_back_btn.setText("◀  Back to the Wheel")
+        for b in self._study_browsers.values():
+            b.load_hex_id(hex_id)
+        self._study_tabs.setCurrentIndex(0)
+        self._mode=self.MODE_READER
+        self._main_stack.setCurrentWidget(self._study_reader); self.update()
         self._status_bar.showMessage(f"Hexagram {hex_id} — {HEX_NAMES.get(hex_id,'')}",6000)
 
     def _on_reader_navigation(self,request):
-        """A hexagram link on a full reading page opens that hexagram's styled
-        overview, with its figure, in place of the raw linked file."""
+        """A hexagram link on a full reading page opens that hexagram in the
+        Study reader, in every translation."""
         from PySide6.QtCore import QTimer
         m=re.search(r'hex(\d+)/hex\1_(?:\d|all)\.html$',request.url().toLocalFile().replace(os.sep,'/'))
         if m:
             # load after this callback returns — loading inside it aborts QtWebEngine
             request.reject(); hid=int(m.group(1))
-            QTimer.singleShot(0, lambda h=hid,s=self._back_to_study: self._follow_reader_link(h,s))
-
-    def _follow_reader_link(self,hex_id,back_to_study):
-        self._show_study_hex(hex_id)
-        self._back_to_study=back_to_study
-        if back_to_study: self._reader_back_btn.setText("◀  Back to the Wheel")
+            QTimer.singleShot(0, lambda h=hid: self._show_study_hex(h))
 
     def _on_read_hex(self,hex_id):
         if self._mode!=self.MODE_CASTING: self._set_mode_casting()
@@ -1542,7 +1572,9 @@ class MainWindow(QMainWindow):
     def _pdf_view(self):
         """The web view the user is looking at, if it holds a reading; else None."""
         if self._main_stack.currentIndex()==1:
-            return self._reader_browser                     # full reading / study / content page
+            return self._reader_browser                     # full content page
+        if self._main_stack.currentWidget() is self._study_reader:
+            return self._study_tabs.currentWidget().browser  # Study: the translation on screen
         if self._main_stack.currentIndex()==0:
             tab=self._tabs.currentWidget()
             if isinstance(tab,BookBrowser) and tab._active:

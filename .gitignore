@@ -1,8 +1,8 @@
 # ── PyInstaller ───────────────────────────────────────────────
 dist/
 build/
-*.spec
-!YiJingNavigatingChange.spec
+# no *.spec rule: YiJingNavigatingChange.spec is source. No "!" lines either:
+# the publish mirror (rsync) can't honour them.
 
 # ── Flatpak build ─────────────────────────────────────────────
 yijing_fp/

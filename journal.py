@@ -1,6 +1,6 @@
 """
 The YiJing — Navigating Change
-journal.py — Version 1.1.2 — Tuesday 8 December 2026
+journal.py — Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 """
 
@@ -659,14 +659,15 @@ class JournalView(QWidget):
         tab_bar.setContentsMargins(8, 4, 8, 0)
         tab_bar.setSpacing(4)
         self._trans_btns = {}
-        for author in ("Wilhelm", "Legge", "Hatcher"):
-            btn = QPushButton(author)
+        for author, label in (("master", "Navigating Change"), ("wilhelm", "Wilhelm"),
+                              ("legge", "Legge"), ("hatcher", "Hatcher")):
+            btn = QPushButton(label)
             btn.setCheckable(True)
             btn.setStyleSheet(self._BTN_STYLE)
             btn.clicked.connect(
-                lambda _, a=author.lower(): self._load_translation(a))
+                lambda _, a=author: self._load_translation(a))
             tab_bar.addWidget(btn)
-            self._trans_btns[author.lower()] = btn
+            self._trans_btns[author] = btn
         tab_bar.addStretch()
         bv.addLayout(tab_bar)
 
@@ -682,8 +683,8 @@ class JournalView(QWidget):
 
         root.addWidget(v_split, 1)
 
-        self._current_author = "wilhelm"
-        self._trans_btns["wilhelm"].setChecked(True)
+        self._current_author = "master"
+        self._trans_btns["master"].setChecked(True)
 
     def refresh(self):
         self._skipped = 0

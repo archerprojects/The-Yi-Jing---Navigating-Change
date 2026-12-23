@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/_setup.py — Shared test setup
 
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 
 Puts the app folder on the import path and runs Qt off-screen. Tests that touch

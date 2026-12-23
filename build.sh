@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ══════════════════════════════════════════════════════════════════════════════
 # The YiJing (I Ching) — Navigating Change — Flatpak Build Script
-# Script version 1.1.2 — Tuesday 8 December 2026
+# Script version 1.2.0 — Wednesday 23 December 2026
 # Run from build directory:
 #   ./build.sh            build the .flatpak bundle only (default — repo-safe)
 #   ./build.sh --install  build, then install to the user Flatpak
@@ -49,13 +49,13 @@ if command -v python >/dev/null 2>&1; then
 fi
 for f in yijing_main.py hexdata.py journal.py cast.py weighting.py widgets.py hexfig.py wheel.py \
          yarrow_animation.py coin_images.py opening_image.png YiJingNavigatingChange.spec ukai_yijing.ttf aoyagi_yijing.ttf \
-         icon_64.png icon_128.png icon_256.png LICENSE book/css/reader.css \
+         icon_64.png icon_128.png icon_256.png LICENSE TRANSLATION_PACKS.md DISTILLATION.md book/css/reader.css book/css/rendering.css \
          content/about.html content/help.html \
          licenses/README.md licenses/LGPL-3.0.txt licenses/ARPHIC-PUBLIC-LICENSE.txt licenses/UKAI-SUBSET.md \
          fonts/simo_docs/usage_terms_ja.txt fonts/simo_docs/font_notes_ja.pdf fonts/simo_docs/font_notes_ja.doc; do
   [ -f "$f" ] || MISSING+=("file: $f")
 done
-for d in book/en/wilhelm book/en/legge book/en/hatcher book/en/zhongwen book/en/wings content; do
+for d in book/en/master book/en/wilhelm book/en/legge book/en/hatcher book/en/zhongwen book/en/wings content content/sources; do
   [ -d "$d" ] || MISSING+=("folder: $d")
 done
 if ! flatpak info org.freedesktop.Platform//26.08 >/dev/null 2>&1; then
@@ -105,7 +105,8 @@ mkdir -p "$WORKDIR/files/bin" \
          "$SHARE/icons/hicolor/128x128/apps" \
          "$SHARE/icons/hicolor/64x64/apps" \
          "$SHARE/metainfo" \
-         "$SHARE/licenses/${APP_ID}/simo_docs"
+         "$SHARE/licenses/${APP_ID}/simo_docs" \
+         "$SHARE/doc/${APP_ID}"
 
 cp dist/YiJingNavigatingChange "$WORKDIR/files/bin/"
 chmod +x "$WORKDIR/files/bin/YiJingNavigatingChange"
@@ -113,6 +114,9 @@ chmod +x "$WORKDIR/files/bin/YiJingNavigatingChange"
 # Licence texts and notices: the app's own, third-party ones, and the SIMO font documents
 cp LICENSE licenses/* "$SHARE/licenses/${APP_ID}/"
 cp fonts/simo_docs/* "$SHARE/licenses/${APP_ID}/simo_docs/"
+
+# The translation pack directive (the pack tools stay in the source: tools/), and the distillation rules
+cp TRANSLATION_PACKS.md DISTILLATION.md "$SHARE/doc/${APP_ID}/"
 
 cp icon_256.png "$SHARE/icons/hicolor/256x256/apps/${APP_ID}.png"
 cp icon_128.png "$SHARE/icons/hicolor/128x128/apps/${APP_ID}.png"
@@ -147,6 +151,9 @@ cat > "$SHARE/metainfo/${APP_ID}.metainfo.xml" << META
     <p>Cast hexagrams by coin or yarrow and read across five sources —
     Wilhelm, Legge, Hatcher, the Chinese text, and the Ten Wings — with a
     reading journal, study wheel, commentaries, and history. Python/PySide6.</p>
+    <p>Its own book, Navigating Change, distills the intent of all 64 hexagrams
+    from the classical commentaries into present-day language, with a
+    Commentary that cites every source. It opens first in every reading.</p>
   </description>
   <releases><release version="${VERSION}" date="${RELEASE_DATE}"/></releases>
 </component>

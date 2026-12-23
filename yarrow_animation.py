@@ -6,7 +6,7 @@ Imported lazily by cast.py. Never imported at module level.
 Self-contained: owns all narration text, animation logic, and QPainter rendering.
 Emits line_cast(int, int, list) and cast_done() — identical signature to coin panel.
 
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 """
 

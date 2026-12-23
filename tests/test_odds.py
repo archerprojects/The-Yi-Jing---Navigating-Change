@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/test_odds.py — Classical odds of coins and yarrow; weighting limits; no location (audit C01, D01, D02, D04)
 
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 """
 

@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/test_gui.py — Off-screen checks of the main window and journal (audit B04, B06, E04)
 
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 """
 
@@ -103,6 +103,10 @@ class TestMainWindow(unittest.TestCase):
             j.add_user("rob")
             v = j.JournalView("rob")
             v._current_hex = 1
+            # 1.2.0: the panel opens on Navigating Change, then Wilhelm, Legge, Hatcher
+            self.assertEqual(v._current_author, "master")
+            self.assertEqual(list(v._trans_btns), ["master", "wilhelm", "legge", "hatcher"])
+            self.assertEqual(v._trans_btns["master"].text(), "Navigating Change")
             opened = []
             v._load_trans_file = opened.append
             v._follow_trans(os.path.join(v._book_dir, "en", "wilhelm", "hex5", "hex5_3.html"))
@@ -110,6 +114,73 @@ class TestMainWindow(unittest.TestCase):
             v._load_translation("legge")
             self.assertTrue(opened[-1].endswith(os.path.join("legge", "hex5", "hex5_0.html")), opened[-1])
             _dispose(v)
+
+    def test_study_opens_every_translation(self):
+        # 1.1.3: a hexagram picked in Study opens full window in every translation, at the start;
+        # 1.1.4: our rendering (Navigating Change) is the first tab, the others follow in order
+        from yijing_main import SOURCES, STUDY_SOURCES
+        with ScratchHome():
+            from yijing_main import MainWindow
+            win = MainWindow()
+            win._set_mode_study()
+            win._show_study_hex(23)
+            self.assertIs(win._main_stack.currentWidget(), win._study_reader)
+            self.assertEqual(STUDY_SOURCES, SOURCES)
+            self.assertEqual(SOURCES[0], ("master", "master", "Navigating Change"))
+            self.assertEqual([win._study_tabs.tabText(i) for i in range(win._study_tabs.count())],
+                             [label for _, _, label in STUDY_SOURCES])
+            self.assertEqual(win._study_tabs.currentIndex(), 0)
+            self.assertIs(win._study_tabs.currentWidget(), win._study_browsers["master"])
+            # 1.2.0: Navigating Change leads the cast reading too
+            self.assertEqual([win._tabs.tabText(i) for i in range(win._tabs.count())],
+                             [label for _, _, label in SOURCES])
+            self.assertEqual(win._tabs.currentIndex(), 0)
+            self.assertIs(win._tabs.currentWidget(), win._browsers["master"])
+            for key, author, label in STUDY_SOURCES:
+                b = win._study_browsers[key]
+                self.assertEqual((b._current_hex_id, b._section), (23, 0), key)
+                self.assertEqual(b._pages()[0], "hex23_0.html", key)
+            self.assertEqual(win._study_back_btn.text(), "◀  Back to the Wheel")
+            win._back_to_reading()
+            self.assertIs(win._main_stack.currentWidget(), win._study_page)
+            _dispose(win)
+
+    def test_study_new_hexagram_starts_from_the_beginning(self):
+        import os
+        from yijing_main import BOOK_DIR
+        with ScratchHome():
+            from yijing_main import MainWindow
+            win = MainWindow()
+            win._set_mode_study()
+            win._show_study_hex(23)
+            win._study_tabs.setCurrentIndex(2)                     # Legge
+            win._study_browsers["legge"]._nav(3)                    # line 3
+            win._show_study_hex(5)
+            self.assertEqual(win._study_tabs.currentIndex(), 0)
+            for b in win._study_browsers.values():
+                self.assertEqual((b._current_hex_id, b._section), (5, 0))
+            # a link to another hexagram, in any tab, opens it the same way
+            legge = win._study_browsers["legge"]
+            win._study_tabs.setCurrentIndex(2); legge._nav(2)
+            legge._follow(os.path.join(BOOK_DIR, "en", "legge", "hex44", "hex44_0.html"))
+            self.assertEqual(win._study_tabs.currentIndex(), 0)
+            for b in win._study_browsers.values():
+                self.assertEqual((b._current_hex_id, b._section), (44, 0))
+            self.assertEqual(win._study_back_btn.text(), "◀  Back to the Wheel")
+            _dispose(win)
+
+    def test_cast_does_not_move_study(self):
+        with ScratchHome():
+            from yijing_main import MainWindow
+            win = MainWindow()
+            win._show_study_hex(23)
+            for b in win._browsers.values():
+                b.set_active(True)                                  # as after Proceed
+            win.hex.set_lines([9, 7, 8, 6, 7, 8])                    # a cast: hexagram 60
+            for b in win._study_browsers.values():
+                self.assertEqual(b._current_hex_id, 23)
+            self.assertEqual(win._browsers["wilhelm"]._current_hex_id, 60)
+            _dispose(win)
 
     def test_journal_view_skips_bad_records(self):
         with ScratchHome():

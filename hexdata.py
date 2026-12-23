@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 hexdata.py — Hexagram and trigram tables, and line-value rules (no Qt; plain Python)
 
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 
 The single home of the King Wen table, the trigram and hexagram names, and the

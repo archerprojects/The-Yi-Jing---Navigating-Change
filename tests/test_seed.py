@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/test_seed.py — The cast seed (audit item C02)
 
-Version 1.1.2 — Tuesday 8 December 2026
+Version 1.2.0 — Wednesday 23 December 2026
 GNU GPL v3
 
 cast_seed() hashes the moment, the cursor position and the context together.
