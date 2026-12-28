@@ -1,11 +1,11 @@
 # The YiJing (I Ching) — Navigating Change
 
 A desktop oracle for consulting the YiJing (I Ching) — 易經, "The Book of Changes" —
-Cast a hexagram by coin or yarrow stalk, read it across three classic translations and
+Cast a hexagram by coin or dice, read it across three classic translations and
 the app's own book, *Navigating Change*, and keep a private reading journal — all in one
 offline Linux application.
 
-**Version:** 1.2.0 — Wednesday 23 December 2026
+**Version:** 1.3.0 — Monday 28 December 2026
 **Flatpak ID:** `io.archerprojects.YiJingNavigatingChange`
 **Platform:** Linux (Flatpak) · x86_64 · tested on X11; Wayland is enabled but not yet tested
 **Developer:** archerprojects — <archer.projects@proton.me> · GitHub [@archerprojects](https://github.com/archerprojects)
@@ -31,14 +31,15 @@ How it is distilled is in [`DISTILLATION.md`](DISTILLATION.md).
 ## Features
 
 - **Two casting methods.** Coin toss (the four line types fall 1, 3, 3 and 1 times in 8)
-  and the older yarrow-stalk method, which weights them differently (Old Yin is rare — 1 in 16).
-  The yarrow cast is animated stalk by stalk.
+  and dice — two four-sided dice whose sixteen rolls split 1, 5, 7 and 3, reproducing the
+  yarrow stalks' exact odds (Old Yin is rare — 1 in 16). The roll is cast first and the
+  line read from the faces.
   Each line is drawn from its own seed: the moment of the click (to the millisecond), the
   pointer's position, and the question, purpose, mood and weather, hashed together with
   SHA-256. This is a deliberate choice: the moment decides which cast arises, never the odds.
   No two moments share a seed, and the same moment with the same question would give the
   same cast.
-- **Manual cast entry.** Cast off-screen with real coins or stalks, then enter the
+- **Manual cast entry.** Cast off-screen with real coins, dice or yarrow stalks, then enter the
   six lines by hand — the reading flows through the same question form, readers,
   and journal entry as a live cast.
 - **Navigating Change, the app's own book.** All 64 hexagrams distilled from the sources —
@@ -171,7 +172,7 @@ which the app starts normally from its menu entry again.
 
 The application is built with **Python 3 / PySide6** (Qt for Python). Translation
 texts and the book reader are rendered as HTML through **QWebEngineView**. Coins,
-yarrow stalks, and hexagram figures are drawn with **QPainter**. Reading data is
+dice, and hexagram figures are drawn with **QPainter**. Reading data is
 stored locally per profile.
 
 ### Source layout
@@ -181,7 +182,8 @@ stored locally per profile.
 | `hexdata.py` | Trigram and hexagram tables (King Wen order, names, characters) and the line-value rules; refuses anything but six values of 6, 7, 8 or 9. |
 | `yijing_main.py` | Main window, layout and mode switching, `HexDisplay`, hex-panel sizing, reading flow. Holds the app-identity block (`APP_NAME`, `APP_VER`, `APP_DATE`, `APP_ID`): `build.sh` and the About page read the version, release date and ID from here. The README and each file's header carry their own version stamps, as the project's file rules require. |
 | `cast.py` | Cast panel and coin engine: `CastPanel`, coin cast panel, `CoinWidget`, `LineWidget`, manual-cast application, coin-image loader. |
-| `yarrow_animation.py` | Yarrow panel and animated stalk-sorting widget. |
+| `dice.py` | Hexagram dice engine: two four-sided dice, the classical 1:5:7:3-of-16 bands, roll and replay. No Qt. |
+| `dice_animation.py` | Dice panel and animated four-sided-dice widget. |
 | `coin_images.py` | Base64-encoded cash-coin animation frames. |
 | `journal.py` | Reading journal, profiles, entry storage and record checks, moon-phase name. |
 | `weighting.py` | Optional weighting of the cast: the factor table, astronomy, and the odds within their limits. |

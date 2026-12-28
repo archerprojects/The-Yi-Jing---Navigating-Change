@@ -1,6 +1,6 @@
 """
 The YiJing — Navigating Change
-journal.py — Version 1.2.0 — Wednesday 23 December 2026
+journal.py — Version 1.3.0 — Monday 28 December 2026
 GNU GPL v3
 """
 
@@ -25,89 +25,67 @@ from hexdata import HEX_NAMES, HEX_CHARS, validate_lines, check_hex_id
 JOURNAL_SCHEMA = 1
 
 
-def _old_data_dir():
-    """Where 1.1.0 and earlier kept the data, whatever XDG_DATA_HOME says."""
-    return os.path.join(os.path.expanduser("~"), ".local", "share", "yijing")
+APP_ID = "io.archerprojects.YiJingNavigatingChange"   # the store lives in this app's own Flatpak data dir
+_SHORT = "yijing"                                      # per-app short name (lock file; legacy store)
+_LOCK  = f"{_SHORT}.lock"
+
+# File-layout version of a per-account journal.json — an object
+# {"format": 2, "owner": <user-id>, "entries": [...]}. Distinct from the per-entry
+# "schema" field (JOURNAL_SCHEMA), which each entry keeps.
+JOURNAL_FORMAT = 2
+
+
+def _legacy_flat_dir():
+    """Where 1.2.0 and earlier kept the data: the shared ~/.local/share/<short>.
+    A migration source only (storage_layout_directive v1.0 §10)."""
+    return os.path.join(os.path.expanduser("~"), ".local", "share", _SHORT)
 
 def data_dir_path():
-    """The data folder: $XDG_DATA_HOME/yijing, else ~/.local/share/yijing. Inside
-    Flatpak, XDG_DATA_HOME points into the sandbox, so the host's value, which
-    Flatpak passes as HOST_XDG_DATA_HOME, is used. A relative value is ignored,
-    as the XDG specification says."""
-    var = "HOST_XDG_DATA_HOME" if os.path.exists("/.flatpak-info") else "XDG_DATA_HOME"
-    base = os.environ.get(var, "")
-    if not os.path.isabs(base):
-        base = os.path.join(os.path.expanduser("~"), ".local", "share")
-    return os.path.join(base, "yijing")
+    """The store root: this app's OWN Flatpak data dir, ~/.var/app/<APP_ID>/data,
+    the same whether the app runs inside Flatpak or directly. Inside Flatpak the
+    sandbox's XDG_DATA_HOME already points there; a direct run builds the same host
+    path. No app-named subfolder — <APP_ID> already namespaces it. Never
+    ~/.local/share (that is a migration source only)."""
+    if os.path.exists("/.flatpak-info"):
+        base = os.environ.get("XDG_DATA_HOME", "")
+        if os.path.isabs(base):
+            return base
+    return os.path.expanduser(os.path.join("~", ".var", "app", APP_ID, "data"))
 
-_dir_override = None    # set only when old data could not be moved: it is used where it is
-
-def move_old_data():
-    """Once, at start: if XDG_DATA_HOME puts the data folder somewhere other than
-    ~/.local/share/yijing, the new folder is empty and the old one holds data,
-    move the files across. Returns a message for the user, or None if nothing
-    was done. On any failure the copies are removed, the old files stay, and
-    the old folder is used for this run."""
-    global _dir_override
-    old, new = _old_data_dir(), data_dir_path()
-    if os.path.realpath(old) == os.path.realpath(new) or not os.path.isdir(old):
-        return None
-    try:
-        names = [n for n in os.listdir(old)
-                 if n != "yijing.lock" and os.path.isfile(os.path.join(old, n))]
-        if not names or (os.path.isdir(new) and os.listdir(new)):
-            return None                       # nothing to move, or the new folder is already in use
-    except OSError:
-        return None
-    copied = []
-    try:
-        os.makedirs(new, mode=0o700, exist_ok=True)
-        for n in names:
-            src, dst = os.path.join(old, n), os.path.join(new, n)
-            shutil.copy2(src, dst); copied.append(dst)
-            if os.path.getsize(src) != os.path.getsize(dst):
-                raise OSError(f"{n} did not copy whole")
-    except OSError as err:
-        for dst in copied:
-            try:
-                os.remove(dst)
-            except OSError:
-                pass
-        _dir_override = old
-        return (f"Your profiles and journal could not be moved from {old} to {new} ({err}). "
-                "They stay where they are and are used from there.")
-    for n in names + ["yijing.lock"]:
-        try:
-            os.remove(os.path.join(old, n))
-        except OSError:
-            pass
-    try:
-        os.rmdir(old)
-    except OSError:
-        pass
-    return (f"Your profiles and journal were moved from {old} to {new}, "
-            "following your XDG_DATA_HOME setting.")
-
-def _yijing_dir():
-    """The data folder, owner-only (0700): other accounts cannot list or read it.
-    Store files are owner-only too (0600), as tempfile.mkstemp creates them."""
-    d = _dir_override or data_dir_path()
+def _secure_dir(d):
+    """Create d if needed and keep it owner-only (0700)."""
     os.makedirs(d, mode=0o700, exist_ok=True)
     try:
-        if stat.S_IMODE(os.stat(d).st_mode) & 0o077:   # made by 1.1.0, or opened up since
+        if stat.S_IMODE(os.stat(d).st_mode) & 0o077:   # opened up by an earlier version or since
             os.chmod(d, 0o700)
     except OSError as err:
         print(f"Could not make {d} owner-only: {err}", file=sys.stderr)
     return d
+
+def _yijing_dir():
+    """The store root, owner-only (0700). Store files are owner-only too (0600),
+    as tempfile.mkstemp creates them."""
+    return _secure_dir(data_dir_path())
+
+
+# ── Single-instance lock ──────────────────────────────────────────────────────
+_writes_blocked = False   # True when the app runs without the single-copy lock
+
+def set_writes_blocked(blocked):
+    """Called at startup: when the single-copy lock could not be taken, journal
+    writes are refused (StoreError) rather than risk two copies corrupting the
+    store (storage_layout_directive v1.0 §9)."""
+    global _writes_blocked
+    _writes_blocked = bool(blocked)
 
 def acquire_app_lock():
     """The open file that holds the single-copy lock, or None if another copy of the
     app holds it. A kernel lock (flock) on the file itself: it works between Flatpak
     sandboxes, whose PIDs cannot see each other, and the kernel drops it when the
     process ends, even after a crash. If the file cannot be opened the app runs
-    unlocked (returns -1) rather than refusing to start."""
+    without the lock (returns -1); the caller then blocks journal writes."""
     import fcntl
-    path = os.path.join(_yijing_dir(), "yijing.lock")
+    path = os.path.join(_yijing_dir(), _LOCK)
     try:
         fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
     except OSError as err:
@@ -120,100 +98,229 @@ def acquire_app_lock():
         return None
     return fd
 
-def _users_path():
+
+# ── Account index (users.json) and per-account folders ───────────────────────
+# users.json maps a stable user-id to {name, created}; each account's profile and
+# journal live in its own folder users/<user-id>/ (directive v1.0 §4–7). The id is
+# a readable slug of the display name plus a short random suffix, so two aliases
+# that clean to the same text never share storage.
+
+def _index_path():
     return os.path.join(_yijing_dir(), "users.json")
 
-def _users_backup_path():
+def _index_backup_path():
     return os.path.join(_yijing_dir(), "users_backup.json")
 
-# Journal files are named alias + registration stamp (journal_rjv_20261028-091402.json)
-# so no two accounts can share one. Accounts from before the stamp keep their
-# old file (journal_rjv.json) until their next consultation moves them.
+def _load_index():
+    """user-id -> {"name", "created"}. Falls back to the backup; raises StoreError
+    if both exist but are unreadable; {} if neither exists."""
+    return _load_store(_index_path(), _index_backup_path(), dict)
 
-def _safe(username):
-    return re.sub(r'[^a-zA-Z0-9_-]', '_', username)
+def _save_index(index):
+    _write_store(_index_path(), _index_backup_path(), index)
 
-_STAMP_RE = re.compile(r"_(\d{8}-\d{6}(?:-\d+)?)\.json$")
+def _users_root():
+    return os.path.join(_yijing_dir(), "users")
 
-def _stamps_on_disk(username):
-    prefix = f"journal_{_safe(username)}_"
-    return [m.group(1) for f in os.listdir(_yijing_dir())
-            if f.startswith(prefix) and not f.endswith("_backup.json")
-            and (m := _STAMP_RE.search(f)) and f == f"{prefix}{m.group(1)}.json"]
+def _user_dir(user_id, create=False):
+    if create:
+        _secure_dir(_users_root())                 # secure the parent too (makedirs leaves it at umask)
+    d = os.path.join(_users_root(), user_id)
+    return _secure_dir(d) if create else d
 
-def _registered(username):
-    """The account's registration stamp, or None for a pre-stamp account. If the
-    profiles store is unreadable, a single stamped file on disk is still found."""
+def _slug(name):
+    s = re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-")
+    return s or "user"
+
+def _new_id(name, index):
+    """A readable, collision-proof id: the name's slug + a short random suffix,
+    re-drawn until it is not already a key in the index."""
+    import secrets
+    base = _slug(name)
+    uid = f"{base}-{secrets.token_hex(2)}"
+    while uid in index:
+        uid = f"{base}-{secrets.token_hex(2)}"
+    return uid
+
+def _id_for(username):
+    """The user-id whose index name is this display alias, or None."""
     try:
-        profiles = _load_store(_profile_path(), _profile_backup_path(), dict)
+        index = _load_index()
     except StoreError:
-        found = _stamps_on_disk(username)
-        return found[0] if len(found) == 1 else None
-    return profiles.get(username, {}).get("registered")
+        return None
+    for uid, meta in index.items():
+        if isinstance(meta, dict) and meta.get("name") == username:
+            return uid
+    return None
 
-def _journal_stem(username):
-    stamp = _registered(username)
-    return f"journal_{_safe(username)}" + (f"_{stamp}" if stamp else "")
+def _prune_index(index):
+    """Keep only well-formed entries whose folder still exists (a hand-deleted
+    folder drops its account on the next index write)."""
+    return {uid: meta for uid, meta in index.items()
+            if isinstance(meta, dict) and isinstance(meta.get("name"), str)
+            and os.path.isdir(_user_dir(uid))}
 
-def _journal_path(username="Default"):
-    return os.path.join(_yijing_dir(), _journal_stem(username) + ".json")
+def _ensure_account(username):
+    """Give this display alias a user-id and folder, creating them (and the index
+    entry) if missing. Returns the id. Raises StoreError if the index cannot be
+    read, so it is never written over."""
+    index = _load_index()
+    for uid, meta in index.items():
+        if isinstance(meta, dict) and meta.get("name") == username:
+            _user_dir(uid, create=True)
+            return uid
+    uid = _new_id(username, index)
+    index[uid] = {"name": username, "created": datetime.now().isoformat()}
+    _user_dir(uid, create=True)
+    _save_index(_prune_index(index))
+    return uid
 
-def _journal_backup_path(username="Default"):
-    return os.path.join(_yijing_dir(), _journal_stem(username) + "_backup.json")
+def _journal_paths(user_id):
+    d = _user_dir(user_id)
+    return os.path.join(d, "journal.json"), os.path.join(d, "journal_backup.json")
 
-def _new_stamp(username):
-    """A registration stamp whose journal file name is not already taken, on disk
-    or by another account whose alias cleans to the same name."""
-    taken = set(_stamps_on_disk(username))
+def _profile_paths(user_id):
+    d = _user_dir(user_id)
+    return os.path.join(d, "profile.json"), os.path.join(d, "profile_backup.json")
+
+
+# ── One-time migration from the legacy flat store (directive v1.0 §10) ────────
+
+def move_old_data():
+    """Once, at start (after the lock): migrate the legacy flat store
+    (~/.local/share/<short>) into the per-account layout. Returns a message for the
+    user, or None if nothing was migrated. Crash-safe: built in a staging dir,
+    verified, then published atomically (the users/ folder, then users.json as the
+    completion marker). On failure the legacy store is left untouched and this run
+    starts with an empty store, retried next start."""
+    root = _yijing_dir()
+    old  = _legacy_flat_dir()
+    if os.path.isdir(_users_root()) and not os.path.exists(_index_path()):
+        _rebuild_index_from_folders()          # crash between publishing users/ and users.json
+        return None
+    if os.path.exists(_index_path()) or os.path.isdir(_users_root()):
+        _cleanup_stale_staging(root)
+        return None
+    if os.path.realpath(old) == os.path.realpath(root) or not os.path.isdir(old):
+        return None
+    old_users    = _read_json(os.path.join(old, "users.json"), list)[0] or []
+    old_profiles = _read_json(os.path.join(old, "profiles.json"), dict)[0] or {}
+    aliases = [u for u in old_users if isinstance(u, str) and u != "Default"]
+    for a in old_profiles:                      # a profile with no users.json line still migrates
+        if isinstance(a, str) and a != "Default" and a not in aliases:
+            aliases.append(a)
+    if not aliases:
+        return None
+
+    _cleanup_stale_staging(root)
+    staging = tempfile.mkdtemp(prefix=".migrate-", dir=root)
     try:
-        profiles = _load_store(_profile_path(), _profile_backup_path(), dict)
-        taken |= {p.get("registered") for a, p in profiles.items()
-                  if a != username and _safe(a) == _safe(username)}
-    except StoreError:
+        index = {}
+        for alias in aliases:
+            uid = _new_id(alias, index)
+            index[uid] = {"name": alias, "created": _legacy_created(old_profiles, alias)}
+            udir = os.path.join(staging, "users", uid); os.makedirs(udir, mode=0o700)
+            prof = old_profiles.get(alias)
+            prof = dict(prof) if isinstance(prof, dict) else _blank_profile(alias)
+            prof.pop("registered", None); prof["alias"] = alias; prof["id"] = uid
+            _plain_write(os.path.join(udir, "profile.json"), prof)
+            _plain_write(os.path.join(udir, "journal.json"),
+                         {"format": JOURNAL_FORMAT, "owner": uid,
+                          "entries": _legacy_entries(old, alias, old_profiles)})
+        _plain_write(os.path.join(staging, "users.json"), index)
+        _verify_staging(staging, index)
+    except (OSError, ValueError) as err:
+        shutil.rmtree(staging, ignore_errors=True)
+        print(f"Migration could not complete ({err}); the old data is kept at {old}",
+              file=sys.stderr)
+        return (f"Your profiles and journal could not be moved from {old} ({err}). "
+                "They have been left where they are and nothing was changed; the move "
+                "will be tried again next time the app starts.")
+    os.rename(os.path.join(staging, "users"), _users_root())         # publish: folder first,
+    _secure_dir(_users_root())                                       # staged parent was at umask
+    os.replace(os.path.join(staging, "users.json"), _index_path())   # then the index marker
+    shutil.rmtree(staging, ignore_errors=True)
+    _remove_legacy(old)
+    return (f"Your profiles and journal were moved from {old} into this app's own data "
+            "folder, so they now stay with the app and survive upgrades.")
+
+def _legacy_created(profiles, alias):
+    p = profiles.get(alias)
+    if isinstance(p, dict) and isinstance(p.get("created"), str):
+        return p["created"]
+    return datetime.now().isoformat()
+
+def _legacy_entries(old, alias, profiles):
+    """The alias's readings from the legacy flat store: its stamped journal file (or
+    the pre-stamp journal_<safe>.json), each falling back to its _backup. [] if none."""
+    safe = re.sub(r"[^a-zA-Z0-9_-]", "_", alias)
+    p = profiles.get(alias)
+    stamp = p.get("registered") if isinstance(p, dict) else None
+    stems = ([f"journal_{safe}_{stamp}"] if stamp else []) + [f"journal_{safe}"]
+    pat = re.compile(rf"^journal_{re.escape(safe)}_\d{{8}}-\d{{6}}(?:-\d+)?\.json$")
+    try:
+        for f in sorted(os.listdir(old)):
+            if pat.match(f) and f[:-5] not in stems:
+                stems.append(f[:-5])
+    except OSError:
         pass
-    base = datetime.now().strftime("%Y%m%d-%H%M%S"); stamp = base; n = 2
-    while stamp in taken:
-        stamp = f"{base}-{n}"; n += 1
-    return stamp
+    for stem in stems:
+        for name in (stem + ".json", stem + "_backup.json"):
+            data, state = _read_json(os.path.join(old, name), list)
+            if state == "ok":
+                return data
+    return []
 
-def _orphan_stamp(username):
-    """The stamp of this account's journal file left by an earlier move whose
-    registration could not be saved, so a retry writes into the same file
-    instead of leaving another copy. None if there is not exactly one such file,
-    or if another account (alias cleaning to the same name) has claimed it."""
-    found = _stamps_on_disk(username)
-    if len(found) != 1:
-        return None
+def _plain_write(path, data):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.chmod(path, 0o600)
+
+def _verify_staging(staging, index):
+    idx, state = _read_json(os.path.join(staging, "users.json"), dict)
+    if state != "ok" or idx != index:
+        raise ValueError("index did not verify")
+    for uid in index:
+        udir = os.path.join(staging, "users", uid)
+        prof, ps = _read_json(os.path.join(udir, "profile.json"), dict)
+        jrn,  js = _read_json(os.path.join(udir, "journal.json"), dict)
+        if ps != "ok" or js != "ok" or jrn.get("owner") != uid \
+                or not isinstance(jrn.get("entries"), list):
+            raise ValueError(f"account {uid} did not verify")
+
+def _cleanup_stale_staging(root):
     try:
-        profiles = _load_store(_profile_path(), _profile_backup_path(), dict)
-    except StoreError:
-        return None
-    claimed = {p.get("registered") for p in profiles.values() if isinstance(p, dict)}
-    return None if found[0] in claimed else found[0]
+        for n in os.listdir(root):
+            if n.startswith(".migrate-"):
+                shutil.rmtree(os.path.join(root, n), ignore_errors=True)
+    except OSError:
+        pass
 
-def _set_registered(username, stamp):
-    profiles = _load_store(_profile_path(), _profile_backup_path(), dict)
-    profiles.setdefault(username, _blank_profile(username))["registered"] = stamp
-    _write_store(_profile_path(), _profile_backup_path(), profiles)
-
-def _ensure_registered(username):
-    """Give a pre-stamp account its stamp, copying its readings into the stamped
-    file first. The old file is left untouched. If the stamp cannot be saved the
-    account simply stays on its old file and is tried again next time."""
-    if _registered(username):
-        return
-    try:                                      # no stray copies: only move if the stamp can be saved
-        _load_store(_profile_path(), _profile_backup_path(), dict)
-    except StoreError:
-        return
-    entries = load_journal(username)          # old file, or its backup; StoreError if both unreadable
-    stamp = _orphan_stamp(username) or _new_stamp(username)
-    stem = f"journal_{_safe(username)}_{stamp}"
-    _write_store(os.path.join(_yijing_dir(), stem + ".json"),
-                 os.path.join(_yijing_dir(), stem + "_backup.json"), entries)
+def _rebuild_index_from_folders():
+    """Recover users.json from the account folders, after a crash between publishing
+    the users/ folder and writing the index."""
+    index = {}
     try:
-        _set_registered(username, stamp)
-    except StoreError:
+        uids = os.listdir(_users_root())
+    except OSError:
+        return
+    for uid in sorted(uids):
+        prof, state = _read_json(os.path.join(_user_dir(uid), "profile.json"), dict)
+        if state == "ok":
+            name = prof.get("alias") if isinstance(prof.get("alias"), str) else uid
+            index[uid] = {"name": name,
+                          "created": prof.get("created") or datetime.now().isoformat()}
+    if index:
+        _save_index(index)
+
+def _remove_legacy(old):
+    """Remove the legacy flat store and the empty former data/<short> mount point."""
+    shutil.rmtree(old, ignore_errors=True)
+    stale = os.path.join(_yijing_dir(), _SHORT)
+    try:
+        if os.path.isdir(stale) and not os.listdir(stale):
+            os.rmdir(stale)
+    except OSError:
         pass
 
 
@@ -277,36 +384,54 @@ def _write_store(path, backup, data):
 
 
 def load_users(strict=False):
-    """Return list of user aliases. Empty list if none created yet.
-    strict=True raises StoreError instead of returning [] for an unreadable file."""
+    """The display names of all accounts whose folder exists, in creation order.
+    Empty list if none yet. strict=True re-raises StoreError for an unreadable
+    index instead of returning []."""
     try:
-        users = _load_store(_users_path(), _users_backup_path(), list)
+        index = _load_index()
     except StoreError:
         if strict:
             raise
         return []
-    # Filter out the old "Default" placeholder if present
-    return [u for u in users if u != "Default"]
-
-def save_users(users):
-    _write_store(_users_path(), _users_backup_path(), users)
+    out = []
+    for uid, meta in index.items():
+        if not isinstance(meta, dict):
+            continue
+        name = meta.get("name")
+        if isinstance(name, str) and name != "Default" and os.path.isdir(_user_dir(uid)):
+            out.append(name)
+    return out
 
 def add_user(alias):
-    users = load_users(strict=True)
-    if alias and alias not in users:
-        users.append(alias)
-        save_users(users)
-        try:
-            _set_registered(alias, _new_stamp(alias))
-        except StoreError:
-            pass                                  # stamped at its first consultation instead
-    return users
+    """Create an account for a new display alias — its id, folder and index entry.
+    Returns the updated list of display names."""
+    index = _load_index()                         # raises StoreError if unreadable (never overwritten)
+    if alias and alias != "Default" and not any(
+            isinstance(m, dict) and m.get("name") == alias for m in index.values()):
+        uid = _new_id(alias, index)
+        index[uid] = {"name": alias, "created": datetime.now().isoformat()}
+        _user_dir(uid, create=True)
+        _save_index(_prune_index(index))
+    return load_users()
 
 
 def load_journal(username="Default"):
-    """Every record in the journal, as stored. Raises StoreError if the journal and
-    its backup are both unreadable. Use valid_entries() before showing them."""
-    return _load_store(_journal_path(username), _journal_backup_path(username), list)
+    """Every record in the account's journal, as stored. Verifies the file's owner
+    token matches this account first, so a cleaned name can never open another
+    account's journal. Raises StoreError if the journal and its backup are both
+    unreadable, or the owner does not match. [] if the account has no journal yet.
+    Use valid_entries() before showing them."""
+    uid = _id_for(username)
+    if uid is None:
+        return []
+    jp, jb = _journal_paths(uid)
+    obj = _load_store(jp, jb, dict)
+    if not obj:
+        return []
+    if obj.get("owner") != uid:
+        raise StoreError(jp)
+    entries = obj.get("entries")
+    return entries if isinstance(entries, list) else []
 
 def _is_text(v):
     return isinstance(v, str)
@@ -367,32 +492,38 @@ def entry_problem(e):
     return None
 
 def cast_detail_problem(d):
-    """None if d is six lines of cast detail: three coin faces (2 or 3) each, or
-    three yarrow divisions of [east, west, set aside] whole numbers each."""
+    """None if d is six lines of cast detail: dice [d1, d2] (each 1..4), three coin
+    faces (2 or 3) each, or three yarrow divisions of [east, west, set aside] whole
+    numbers each. Coin and yarrow are kept for readings cast before the dice method
+    (the line is 2 values for dice, 3 for coin/yarrow, so the shapes never clash)."""
     if not isinstance(d, list) or len(d) != 6:
         return "not six lines"
     for line in d:
-        if not isinstance(line, list) or len(line) != 3:
-            return "not three per line"
-        coins = all(type(c) is int and c in (2, 3) for c in line)
-        stalks = all(isinstance(v, list) and len(v) == 3 and all(type(n) is int and n >= 0 for n in v)
-                     for v in line)
-        if not (coins or stalks):
-            return "neither coin faces nor yarrow divisions"
+        if not isinstance(line, list):
+            return "line not a list"
+        dice = len(line) == 2 and all(type(n) is int and 1 <= n <= 4 for n in line)
+        coins = len(line) == 3 and all(type(c) is int and c in (2, 3) for c in line)
+        stalks = len(line) == 3 and all(isinstance(v, list) and len(v) == 3
+                     and all(type(n) is int and n >= 0 for n in v) for v in line)
+        if not (dice or coins or stalks):
+            return "not dice, coin faces or yarrow divisions"
     return None
 
 def cast_detail_text(method, d):
-    """One line per hexagram line, bottom first: how it fell."""
+    """One line per hexagram line, bottom first: how it fell. Dice show the two
+    faces (the line is read from them with the cast's odds); coin and yarrow, kept
+    for older readings, show the faces or divisions and the line they make."""
     out = []
     for i, line in enumerate(d):
-        if method == "yarrow":
+        if method == "dice":
+            how, tail = f"dice {line[0]}, {line[1]}", ""
+        elif method == "yarrow":
             # set aside: first division 5 or 9, later ones 4 or 8; the smaller counts 3, the larger 2
             val = sum(2 if a == (9 if k == 0 else 8) else 3 for k, (_e, _w, a) in enumerate(line))
-            how = "yarrow " + ", ".join(f"{e}|{w} → {a}" for e, w, a in line)
+            how, tail = "yarrow " + ", ".join(f"{e}|{w} → {a}" for e, w, a in line), f" = {val}"
         else:
-            val = sum(line)
-            how = "coins " + " ".join(str(c) for c in line)
-        out.append(f"Line {i + 1} · {how} = {val}")
+            how, tail = "coins " + " ".join(str(c) for c in line), f" = {sum(line)}"
+        out.append(f"Line {i + 1} · {how}{tail}")
     return "<br>".join(out)
 
 def valid_entries(entries):
@@ -409,7 +540,12 @@ def _is_entry(e, entry_id):
     return isinstance(e, dict) and e.get("id") == entry_id
 
 def save_journal(entries, username="Default"):
-    _write_store(_journal_path(username), _journal_backup_path(username), entries)
+    if _writes_blocked:
+        raise StoreError("The app is running without the single-copy lock, so "
+                         "nothing was saved to the journal.")
+    uid = _ensure_account(username)
+    jp, jb = _journal_paths(uid)
+    _write_store(jp, jb, {"format": JOURNAL_FORMAT, "owner": uid, "entries": entries})
 
 def delete_journal_entry(entry_id, username="Default"):
     entries = [e for e in load_journal(username) if not _is_entry(e, entry_id)]
@@ -448,14 +584,14 @@ def auto_save_entry(hex_model, question, username, moment_data):
         **({"cast_detail": moment_data["cast_detail"]} if moment_data.get("cast_detail") else {}),
         "weighting":     moment_data.get("weighting", {"on": False}),
     }
-    _ensure_registered(username)
     entries = load_journal(username)
     entries.insert(0, entry)
     save_journal(entries, username)
     return entry["id"]
 
 
-_METHOD_NAMES = {"coin": "Coin", "yarrow": "Yarrow Stalks", "manual": "Manual Cast Entry"}
+_METHOD_NAMES = {"coin": "Coin", "dice": "Dice", "yarrow": "Yarrow Stalks",
+                 "manual": "Manual Cast Entry"}
 
 
 _PHASES = ["🌑 New Moon", "🌒 Waxing Crescent", "🌓 First Quarter", "🌔 Waxing Gibbous",
@@ -553,7 +689,10 @@ class EditEntryDialog(QWidget):
                 entries[i]["tags"] = [
                     t.strip() for t in self._tags.text().split(",") if t.strip()]
                 break
-        save_journal(entries, self._username)
+        try:
+            save_journal(entries, self._username)
+        except StoreError as err:
+            store_warning(self, err); return
         self.saved.emit()
         self.close()
 
@@ -908,7 +1047,7 @@ class JournalView(QWidget):
         row("Hexagram", f"{char}  {hid}. {hname}" if hid else "—")
         row("Method",   _METHOD_NAMES.get(e.get("cast_method", "coin"),
                                           e.get("cast_method", "coin").capitalize()))
-        if e.get("cast_detail") and e.get("cast_method") in ("coin", "yarrow"):
+        if e.get("cast_detail") and e.get("cast_method") in ("coin", "dice", "yarrow"):
             row("How each line fell", "<br>" + cast_detail_text(e["cast_method"], e["cast_detail"]))
         moving = e.get("moving_lines",[])
         rid = rname = rchar = ""
@@ -916,7 +1055,8 @@ class JournalView(QWidget):
         if w.get("on"):
             row("Weighting", f"On · {w.get('strength','')}"
                 + ("" if w.get("table_is_default", True) else " · own table"))
-            key = "yarrow" if e.get("cast_method") == "yarrow" else "coin"
+            method = e.get("cast_method")
+            key = method if method in ("dice", "yarrow") else "coin"
             o = (w.get("odds") or {}).get(key) or {}
             row("Odds", "  ·  ".join(
                 f"{k}: {100 * (o.get(str(k), o.get(k)) or 0):.1f}%" for k in (6, 7, 8, 9)))
@@ -1021,7 +1161,10 @@ class JournalView(QWidget):
                     t.strip() for t in
                     self._tags_edit.text().split(",") if t.strip()]
                 break
-        save_journal(entries, self._username)
+        try:
+            save_journal(entries, self._username)
+        except StoreError as err:
+            store_warning(self, err); return
         self._reselect(entry.get("id"))
         self._list_status.setText(self._list_status.text() + "  ·  reflection and tags saved")
 
@@ -1067,28 +1210,24 @@ class JournalView(QWidget):
             self._load_trans_file(path)
 
 
-def _profile_path():
-    return os.path.join(_yijing_dir(), "profiles.json")
-
-def _profile_backup_path():
-    return os.path.join(_yijing_dir(), "profiles_backup.json")
-
 def load_profile(username, strict=False):
+    uid = _id_for(username)
+    if uid is None:
+        return _blank_profile(username)
+    pp, pb = _profile_paths(uid)
     try:
-        profiles = _load_store(_profile_path(), _profile_backup_path(), dict)
+        prof = _load_store(pp, pb, dict)
     except StoreError:
         if strict:
             raise
-        profiles = {}
-    return profiles.get(username, _blank_profile(username))
+        return _blank_profile(username)
+    return prof or _blank_profile(username)
 
 def save_profile(username, profile):
-    profiles = _load_store(_profile_path(), _profile_backup_path(), dict)
-    stamp = profiles.get(username, {}).get("registered")
-    if stamp and "registered" not in profile:     # a dialog opened before the stamp must not drop it
-        profile = dict(profile, registered=stamp)
-    profiles[username] = profile
-    _write_store(_profile_path(), _profile_backup_path(), profiles)
+    uid = _ensure_account(username)
+    pp, pb = _profile_paths(uid)
+    prof = dict(profile); prof["alias"] = username; prof["id"] = uid
+    _write_store(pp, pb, prof)
 
 def _blank_profile(username):
     return {

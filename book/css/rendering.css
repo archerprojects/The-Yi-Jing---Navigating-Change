@@ -1,5 +1,5 @@
 /* The YiJing — Navigating Change
-   rendering.css — Version 1.2.0 — Wednesday 23 December 2026
+   rendering.css — Version 1.3.0 — Monday 28 December 2026
    The master rendering's own pages (Study tab "Navigating Change"), added after reader.css:
    .zh for a full line of Chinese at the head of the Image, Oracle and Small Image;
    a.src for the source letter, large and bracketed, [B], the only attribution in the Commentary;
@@ -12,3 +12,26 @@ a.src:hover,a.src:focus{color:#8a1a1a;text-decoration:underline;}
 .zh{font-family:'AR PL UKai CN',serif;font-size:1.25em;letter-spacing:0.05em;}
 
 p.distilled{font-style:italic;margin:0.6em 0 0.2em 1.5em;padding-left:0.6em;border-left:2px solid #1a1a6a;}
+
+/* Allow the identity and the two-row table to wrap as units in a split pane. */
+blockquote:has(.hex-header){margin-inline:0;padding:0;border:0;}
+.hex-header,.hex-identity{display:flex;align-items:center;justify-content:center;
+    flex-wrap:wrap;gap:12px;line-height:1.15;}
+.hex-header{gap:14px 22px;margin:18px 0 20px;color:#282522;}
+.hex-header>.hex-identity{flex:0 0 auto;}
+.hex-identity svg{margin:0!important;flex:0 0 auto;}
+.hex-identity .han{font-size:46pt;margin:0;line-height:1;}
+.hex-identity .pinyin{font-size:20pt;}
+.hex-header table{border-collapse:collapse;text-align:center;line-height:1.2;
+    flex:1 1 auto;max-width:100%;min-width:0;min-height:64px;}
+.hex-header th,.hex-header td{padding:5px 9px;overflow-wrap:anywhere;}
+.hex-header th{font:normal 10pt/1.2 Georgia,serif;color:#615c55;
+    border-bottom:1px solid #bcb7ae;}
+.hex-header td{font:bold 14pt/1.2 Georgia,serif;color:#27214e;padding-block:9px;}
+.hex-header :is(th,td)+:is(th,td){border-left:1px solid #ccc6bc;}
+@media(max-width:560px){
+    .hex-header table{width:100%;}
+    .hex-header th,.hex-header td{padding-inline:3px;}
+    .hex-header td{font-size:12pt;}
+    .hex-identity{gap:8px;}
+}

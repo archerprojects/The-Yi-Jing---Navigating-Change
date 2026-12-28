@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/test_spelling.py — Each text keeps its own spelling standard
 
-Version 1.2.0 — Wednesday 23 December 2026
+Version 1.3.0 — Monday 28 December 2026
 GNU GPL v3
 
 Legge's translation (his 64 hexagrams, the Ten Wings pages and the five treatise

@@ -1,8 +1,8 @@
 """
 The YiJing — Navigating Change
-tests/test_odds.py — Classical odds of coins and yarrow; weighting limits; no location (audit C01, D01, D02, D04)
+tests/test_odds.py — Classical odds of coins and dice; weighting limits; no location (audit C01, D01, D02, D04)
 
-Version 1.2.0 — Wednesday 23 December 2026
+Version 1.3.0 — Monday 28 December 2026
 GNU GPL v3
 """
 
@@ -11,16 +11,6 @@ from fractions import Fraction
 from datetime import datetime, timedelta, timezone
 import _setup  # noqa: F401
 import weighting as w
-
-
-class _FixedRng:
-    """Stands in for random.Random: randint and choice take given values in turn."""
-    def __init__(self, picks):
-        self._picks = list(picks)
-    def randint(self, a, b):
-        return self._picks.pop(0)
-    def choice(self, seq):
-        return seq[0]
 
 
 class TestClassicalOdds(unittest.TestCase):
@@ -32,28 +22,23 @@ class TestClassicalOdds(unittest.TestCase):
         self.assertEqual({k: Fraction(v, 8) for k, v in counts.items()},
                          {k: Fraction(v).limit_denominator() for k, v in w.CLASSICAL["coin"].items()})
 
-    def test_yarrow_odds_exact(self):
-        """The app's own division rule (yarrow_animation._division), every
-        remainder taken in turn with chance 1/4: 6 1/16, 7 5/16, 8 7/16, 9 3/16."""
-        from yarrow_animation import _division
-        dist = {6: Fraction(0), 7: Fraction(0), 8: Fraction(0), 9: Fraction(0)}
-        for rs in itertools.product((1, 2, 3, 4), repeat=3):
-            pool, value, first = 49, 0, True
-            for r in rs:
-                count, total, east, west, re_, rw, _p = _division(_FixedRng([r]), pool, first)
-                self.assertEqual(east + west, 48 if first else pool - 1)   # real piles
-                value += count; pool -= total; first = False
-            dist[value] += Fraction(1, 64)
-        self.assertEqual(dist, {k: Fraction(v).limit_denominator() for k, v in w.CLASSICAL["yarrow"].items()})
+    def test_dice_odds_exact(self):
+        """Two four-sided dice, 16 ordered outcomes split 1/5/7/3 — the classical
+        yarrow-stalk odds exactly: 6 1/16, 7 5/16, 8 7/16, 9 3/16."""
+        import dice
+        counts = {6: 0, 7: 0, 8: 0, 9: 0}
+        for d1 in range(1, 5):
+            for d2 in range(1, 5):
+                counts[dice.line_from_faces(d1, d2)] += 1
+        self.assertEqual({k: Fraction(v, 16) for k, v in counts.items()},
+                         {k: Fraction(v).limit_denominator() for k, v in w.CLASSICAL["dice"].items()})
 
-    def test_coin_faces_and_yarrow_plan_match_line(self):
+    def test_coin_faces_match_line(self):
         rng = random.Random(1)
         for v in (6, 7, 8, 9):
             for _ in range(50):
                 faces = w.coin_faces(rng, v)
                 self.assertEqual(sum(faces), v); self.assertTrue(set(faces) <= {2, 3})
-                plan = w.yarrow_plan(rng, v)
-                self.assertEqual(sum(plan), v); self.assertTrue(set(plan) <= {2, 3})
 
     def test_draw_line_follows_odds(self):
         rng = random.Random(3); n = 200000
@@ -105,7 +90,7 @@ class TestWeightingLimits(unittest.TestCase):
         self.assertEqual(w.compute(inp, t, self.T0)["odds"], w.CLASSICAL)
 
     def test_fit_within(self):
-        p0 = w.CLASSICAL["yarrow"]
+        p0 = w.CLASSICAL["dice"]
         lo = {k: v * 0.5 for k, v in p0.items()}; hi = {k: v * 1.5 for k, v in p0.items()}
         q = w.fit_within({6: 0.0, 7: 0.9, 8: 0.05, 9: 0.05}, lo, hi)
         self.assertAlmostEqual(sum(q.values()), 1.0, places=12)

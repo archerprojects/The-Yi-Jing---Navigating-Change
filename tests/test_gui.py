@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/test_gui.py — Off-screen checks of the main window and journal (audit B04, B06, E04)
 
-Version 1.2.0 — Wednesday 23 December 2026
+Version 1.3.0 — Monday 28 December 2026
 GNU GPL v3
 """
 
@@ -70,30 +70,45 @@ class TestMainWindow(unittest.TestCase):
                 self.assertEqual(got, [1, 60, 47, 2, 1])
             _dispose(win)
 
-    def test_yarrow_line_detail_reaches_the_reading(self):
-        # C04: the yarrow widget sends [east, west, set aside] per division; the window keeps six lines of it
-        import random
-        from yarrow_animation import YarrowAnimWidget, _division
+    def test_dice_line_detail_reaches_the_reading(self):
+        # C04: the dice panel sends [d1, d2] per line; the window keeps six lines of it
+        from dice_animation import DicePanel
         import journal as j
         with ScratchHome():
             from yijing_main import MainWindow
-            win = MainWindow(); yw = YarrowAnimWidget()
+            win = MainWindow(); dp = DicePanel()
             got = []
-            yw.line_cast.connect(lambda i, v, d: got.append((i, v, d)))
-            rng = random.Random(9)
+            dp.line_cast.connect(lambda i, v, d: got.append((i, v, d)))
             for _ in range(6):
-                rds, pool = [], 49
-                for k in range(3):
-                    rd = _division(rng, pool, k == 0); rds.append(rd); pool = rd[6] - rd[1]
-                yw._round_data = rds; yw._line_val = sum(rd[0] for rd in rds)
-                yw._accept_line(seed=1)
+                dp._start_animation()      # draw the authoritative roll
+                dp._timer.stop()           # skip the cosmetic spin frames
+                dp._anim_frame = dp._FRAMES
+                dp._anim_step()            # settle on the drawn faces and emit the line
             self.assertEqual([i for i, _v, _d in got], list(range(6)))
             for i, v, d in got:
+                self.assertEqual(len(d), 2)                     # [d1, d2]
                 win._on_line_cast(i, v, d)
             self.assertIsNone(j.cast_detail_problem(win._cast_detail))
             self.assertEqual([d for _i, _v, d in got], win._cast_detail)
-            yw.deleteLater()
+            dp.deleteLater()
             _dispose(win)
+
+    def test_dice_panel_width_matches_the_coin_panel(self):
+        # The dice panel must not be wider than the coin panel: in casting mode the
+        # hex pane is capped to its content and the rest goes to the cast panel, so a
+        # bloated cast panel makes the whole split shift when the relating column
+        # appears on a moving line. A full-width wrapped intro label once nearly
+        # doubled the dice panel (≈478 vs ≈242); guard that it stays comparable.
+        from cast import _CoinCastPanel
+        from dice_animation import DicePanel
+        cp = _CoinCastPanel(); cp.layout().activate()
+        dp = DicePanel();      dp.layout().activate()
+        coin_w = cp.sizeHint().width()
+        dice_w = dp.sizeHint().width()
+        self.assertLessEqual(
+            dice_w, coin_w + 40,
+            f"dice panel ({dice_w}px) is far wider than the coin panel ({coin_w}px)")
+        cp.deleteLater(); dp.deleteLater()
 
     def test_journal_panel_link_moves_the_panel(self):
         # F02: a link to any page of hexagram 5 makes 5 the panel's hexagram
@@ -186,9 +201,11 @@ class TestMainWindow(unittest.TestCase):
         with ScratchHome():
             import journal as j
             j.add_user("rob")
-            with open(j._journal_path("rob"), "w", encoding="utf-8") as f:
-                json.dump([{"id": "a", "hexagram": 5, "date": "2026-01-01"}, "junk",
-                           {"id": "b", "hexagram": "abc"}], f)
+            uid = j._id_for("rob")
+            with open(j._journal_paths(uid)[0], "w", encoding="utf-8") as f:
+                json.dump({"format": j.JOURNAL_FORMAT, "owner": uid,
+                           "entries": [{"id": "a", "hexagram": 5, "date": "2026-01-01"}, "junk",
+                                       {"id": "b", "hexagram": "abc"}]}, f)
             v = j.JournalView("rob")
             self.assertEqual(len(v._entries), 1)
             self.assertIn("2 unreadable entries not shown", v._list_status.text())

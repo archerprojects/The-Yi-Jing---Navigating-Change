@@ -3,7 +3,7 @@
 The YiJing — Navigating Change
 tools/pack_start.py — write a starter translation pack, as TRANSLATION_PACKS.md describes
 
-Version 1.2.0 — Wednesday 23 December 2026
+Version 1.3.0 — Monday 28 December 2026
 GNU GPL v3 or later
 
 Usage:

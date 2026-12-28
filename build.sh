@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ══════════════════════════════════════════════════════════════════════════════
 # The YiJing (I Ching) — Navigating Change — Flatpak Build Script
-# Script version 1.2.0 — Wednesday 23 December 2026
+# Script version 1.3.0 — Monday 28 December 2026
 # Run from build directory:
 #   ./build.sh            build the .flatpak bundle only (default — repo-safe)
 #   ./build.sh --install  build, then install to the user Flatpak
@@ -47,8 +47,8 @@ if command -v python >/dev/null 2>&1; then
   python -c "import PySide6.QtWebEngineWidgets, PySide6.QtSvg" 2>/dev/null \
     || MISSING+=("Python packages: PySide6 with QtWebEngine (pip install -r requirements.txt)")
 fi
-for f in yijing_main.py hexdata.py journal.py cast.py weighting.py widgets.py hexfig.py wheel.py \
-         yarrow_animation.py coin_images.py opening_image.png YiJingNavigatingChange.spec ukai_yijing.ttf aoyagi_yijing.ttf \
+for f in yijing_main.py hexdata.py journal.py cast.py weighting.py widgets.py hexfig.py hexheader.py wheel.py \
+         dice_animation.py dice.py coin_images.py opening_image.png YiJingNavigatingChange.spec ukai_yijing.ttf aoyagi_yijing.ttf \
          icon_64.png icon_128.png icon_256.png LICENSE TRANSLATION_PACKS.md DISTILLATION.md book/css/reader.css book/css/rendering.css \
          content/about.html content/help.html \
          licenses/README.md licenses/LGPL-3.0.txt licenses/ARPHIC-PUBLIC-LICENSE.txt licenses/UKAI-SUBSET.md \
@@ -148,7 +148,7 @@ cat > "$SHARE/metainfo/${APP_ID}.metainfo.xml" << META
   <metadata_license>MIT</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <description>
-    <p>Cast hexagrams by coin or yarrow and read across five sources —
+    <p>Cast hexagrams by coin or dice and read across five sources —
     Wilhelm, Legge, Hatcher, the Chinese text, and the Ten Wings — with a
     reading journal, study wheel, commentaries, and history. Python/PySide6.</p>
     <p>Its own book, Navigating Change, distills the intent of all 64 hexagrams
@@ -180,7 +180,7 @@ command=YiJingNavigatingChange
 shared=ipc;
 sockets=wayland;fallback-x11;
 devices=dri;
-filesystems=xdg-data/yijing:create;~/.local/share/yijing;
+filesystems=~/.local/share/yijing;
 META
 
 # ── Step 3: Export and bundle ─────────────────────────────────────────────────

@@ -1,11 +1,11 @@
 """
 The YiJing — Navigating Change
-cast.py — Casting panel, coin and yarrow widgets
+cast.py — Casting panel, coin and dice widgets
 
 Imported lazily by yijing_main.py — never at module level.
 LineWidget imported directly by HexDisplay.
 
-Version 1.2.0 — Wednesday 23 December 2026
+Version 1.3.0 — Monday 28 December 2026
 GNU GPL v3
 """
 
@@ -25,7 +25,7 @@ def _resource(rel):
 
 def cast_seed(ms, x, y, context=None):
     """
-    Seed for one coin line or one yarrow division: the moment (ms) and place
+    Seed for one coin line or one dice roll: the moment (ms) and place
     (x, y) of the act, with the rest of the moment (question, purpose, mood,
     weather…) as `context`. It changes which cast arises, never the traditional
     odds. With no context the seed is the moment and place alone.
@@ -373,12 +373,12 @@ class _CoinCastPanel(QWidget):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# YARROW PANEL — lazy import
+# DICE PANEL — lazy import
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _get_yarrow_panel_class():
-    from yarrow_animation import YarrowPanel as _YP
-    return _YP
+def _get_dice_panel_class():
+    from dice_animation import DicePanel as _DP
+    return _DP
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -473,35 +473,35 @@ class CastPanel(QWidget):
 
         # ── Mode toggle ───────────────────────────────────────────────────────
         toggle_row = QHBoxLayout()
-        self._coin_btn   = QPushButton("🪙  Coin")
-        self._yarrow_btn = QPushButton("𝌭  Yarrow Stalks")
+        self._coin_btn = QPushButton("🪙  Coin")
+        self._dice_btn = QPushButton("🎲  Dice")
         self._coin_btn.setStyleSheet(self._TOGGLE_ON)
-        self._yarrow_btn.setStyleSheet(self._TOGGLE_OFF)
+        self._dice_btn.setStyleSheet(self._TOGGLE_OFF)
         self._coin_btn.clicked.connect(lambda: self.method_requested.emit(0))
-        self._yarrow_btn.clicked.connect(lambda: self.method_requested.emit(1))
+        self._dice_btn.clicked.connect(lambda: self.method_requested.emit(1))
         toggle_row.addWidget(self._coin_btn)
-        toggle_row.addWidget(self._yarrow_btn)
+        toggle_row.addWidget(self._dice_btn)
         toggle_row.addStretch()
         vl.addLayout(toggle_row)
 
         # ── Stacked cast panels ───────────────────────────────────────────────
         self._stack = QStackedWidget()
         self._coin_panel   = _CoinCastPanel()
-        YarrowPanel        = _get_yarrow_panel_class()
-        self._yarrow_panel = YarrowPanel()
+        DicePanel          = _get_dice_panel_class()
+        self._dice_panel   = DicePanel()
 
         self._coin_panel.line_cast.connect(self.line_cast)
         self._coin_panel.cast_done.connect(self._on_cast_done)
-        self._yarrow_panel.line_cast.connect(self._forward_yarrow_line)
-        self._yarrow_panel.cast_done.connect(self._on_cast_done)
+        self._dice_panel.line_cast.connect(self._forward_dice_line)
+        self._dice_panel.cast_done.connect(self._on_cast_done)
 
         self._stack.addWidget(self._coin_panel)    # index 0
-        self._stack.addWidget(self._yarrow_panel)  # index 1
+        self._stack.addWidget(self._dice_panel)    # index 1
         vl.addWidget(self._stack, 1)
 
-    def _forward_yarrow_line(self, line_idx, value, counts):
+    def _forward_dice_line(self, line_idx, value, detail):
         """Explicit slot — signal-to-signal forwarding fails silently on X11."""
-        self.line_cast.emit(line_idx, value, counts)
+        self.line_cast.emit(line_idx, value, detail)
 
     def _on_cast_done(self):
         self.cast_done.emit()
@@ -510,11 +510,11 @@ class CastPanel(QWidget):
         return self._stack.currentIndex()
 
     def set_weighting(self, odds, strength, context):
-        """odds: {"yarrow": {6..9}, "coin": {6..9}}, or None for the classical cast.
+        """odds: {"dice": {6..9}, "coin": {6..9}}, or None for the classical cast.
         context: the moment (question, purpose, mood, weather) folded into every seed."""
         self._odds = odds
         self._coin_panel.context = context
-        self._yarrow_panel.set_context(context)
+        self._dice_panel.set_context(context)
         self._weight_btn.setText(f"Weighted · {strength}" if odds else "")
         self._weight_btn.setVisible(bool(odds))
         self._route_odds()
@@ -522,37 +522,37 @@ class CastPanel(QWidget):
     def _route_odds(self):
         odds = getattr(self, "_odds", None)
         self._coin_panel.odds = odds["coin"] if odds else None
-        self._yarrow_panel.set_odds(odds["yarrow"] if odds else None)
+        self._dice_panel.set_odds(odds["dice"] if odds else None)
 
     def cast_method(self):
-        """How the current lines were cast: 'manual', 'coin' or 'yarrow'."""
+        """How the current lines were cast: 'manual', 'coin' or 'dice'."""
         if self._manual:
             return "manual"
-        return "coin" if self._stack.currentIndex() == 0 else "yarrow"
+        return "coin" if self._stack.currentIndex() == 0 else "dice"
 
     def apply_method(self, index):
         self._manual = False
         self._coin_panel.reset()        # a line begun on the other method is abandoned
-        self._yarrow_panel.reset()
+        self._dice_panel.reset()
         self._stack.setCurrentIndex(index)
         if index == 0:
             self._title_lbl.setText("Cast by Coin")
             self._coin_btn.setStyleSheet(self._TOGGLE_ON)
-            self._yarrow_btn.setStyleSheet(self._TOGGLE_OFF)
+            self._dice_btn.setStyleSheet(self._TOGGLE_OFF)
         else:
-            self._title_lbl.setText("Cast by Yarrow Stalks")
+            self._title_lbl.setText("Cast by Dice")
             self._coin_btn.setStyleSheet(self._TOGGLE_OFF)
-            self._yarrow_btn.setStyleSheet(self._TOGGLE_ON)
+            self._dice_btn.setStyleSheet(self._TOGGLE_ON)
 
     def reset(self):
         self._manual = False
         self._coin_panel.reset()
-        self._yarrow_panel.reset()
+        self._dice_panel.reset()
 
     def get_lines(self):
         if self._stack.currentIndex() == 0:
             return self._coin_panel.get_lines()
-        return self._yarrow_panel.get_lines()
+        return self._dice_panel.get_lines()
 
     def apply_manual(self, lines):
         """Apply a manually entered cast: coin panel displays the six lines,

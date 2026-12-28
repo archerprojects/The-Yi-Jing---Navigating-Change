@@ -1,6 +1,6 @@
 """
 The YiJing (I Ching) — Navigating Change
-Version 1.2.0 — Wednesday 23 December 2026
+Version 1.3.0 — Monday 28 December 2026
 
 Python/PySide6 port of iching-0.2 by Jean Pierre Charalambos (2002).
 Coin casting engine from pyChing by Stephen M. Gava (1999-2006).
@@ -10,8 +10,8 @@ Port and redesign: rjv, 2026 — GNU GPL v3
 
 # ── Application Identity ──────────────────────────────────────────────────────
 APP_NAME    = "The YiJing (I Ching) — Navigating Change"
-APP_VER     = "1.2.0"
-APP_DATE    = "2026-12-23"   # release date (metainfo); set to the publish date at publish
+APP_VER     = "1.3.0"
+APP_DATE    = "2026-12-28"   # release date (metainfo); set to the publish date at publish
 APP_DEV     = "archerprojects"
 APP_CONTACT = "archer.projects@proton.me"
 APP_ID      = "io.archerprojects.YiJingNavigatingChange"
@@ -1420,15 +1420,15 @@ class MainWindow(QMainWindow):
         self._status_bar.showMessage(f"Reading:  Hexagram {hex_id} — {HEX_NAMES.get(hex_id,'')}",4000)
 
     def _on_line_cast(self,line_idx,value,detail):
-        # detail: coins -> the three faces; yarrow -> [east, west, set aside] per division
+        # detail: coins -> the three faces; dice -> the two faces [d1, d2]
         self._cast_started=True
         self._right_stack.setCurrentIndex(1)
         self.hex.set_line(line_idx,value)
         if line_idx==0: self._cast_detail=[None]*6     # lines arrive bottom to top
         self._cast_detail[line_idx]=list(detail)
         t=LINE_TYPE_NAMES.get(value,"")
-        if self._cast_panel.cast_method()=="yarrow":
-            shown="stalks: "+", ".join(f"{e}|{w} → {a}" for e,w,a in detail)
+        if self._cast_panel.cast_method()=="dice":
+            shown="dice: "+", ".join(str(c) for c in detail)
         else:
             shown="coins: "+", ".join(str(c) for c in detail)
         self._status_bar.showMessage(f"Line {line_idx+1} cast — {shown} = {value} ({t})",4000)
@@ -1437,10 +1437,10 @@ class MainWindow(QMainWindow):
         self._cast_complete=True
         self._moment_data["cast_method"]=self._cast_panel.cast_method()   # read by both journal save paths
         detail=getattr(self,"_cast_detail",None)
-        if self._moment_data["cast_method"] in ("coin","yarrow") and detail and None not in detail:
+        if self._moment_data["cast_method"] in ("coin","dice") and detail and None not in detail:
             self._moment_data["cast_detail"]=detail
         else:
-            self._moment_data.pop("cast_detail",None)               # manual cast: no faces or stalks
+            self._moment_data.pop("cast_detail",None)               # manual cast: no faces or dice
         self._cast_detail=None
         lines=self._cast_panel.get_lines()
         self.hex.set_lines(lines)
@@ -1792,15 +1792,21 @@ def main():
     palette.setColor(QPalette.Highlight,QColor("#515150"))
     palette.setColor(QPalette.HighlightedText,QColor("#ffffff"))
     app.setPalette(palette)
-    from journal import acquire_app_lock, move_old_data
-    moved=move_old_data()            # once: follows XDG_DATA_HOME if it points elsewhere
-    if moved: QMessageBox.information(None,APP_NAME,moved)
-    app_lock=acquire_app_lock()      # held until the app ends; two copies would overwrite each other's journal
+    from journal import acquire_app_lock, move_old_data, set_writes_blocked
+    app_lock=acquire_app_lock()      # take the single-copy lock BEFORE touching the store
     if app_lock is None:
         QMessageBox.information(None,APP_NAME,
             "The YiJing — Navigating Change is already open. Please use the window that is "
             "already open: a second copy could overwrite your journal.")
         sys.exit(0)
+    if app_lock==-1:                 # lock file could not be opened: run on, but save nothing
+        set_writes_blocked(True)
+        QMessageBox.warning(None,APP_NAME,
+            "The single-copy lock could not be set, so this copy is running without it. "
+            "Please do not open a second copy. To protect your journal, saving readings "
+            "is turned off for this session.")
+    moved=None if app_lock==-1 else move_old_data()   # migrate once, while holding the lock
+    if moved: QMessageBox.information(None,APP_NAME,moved)
     win=MainWindow(); win.show(); sys.exit(app.exec())
 
 if __name__=="__main__":

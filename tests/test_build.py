@@ -3,7 +3,7 @@ The YiJing — Navigating Change
 tests/test_build.py — The build packs no host library the Flatpak runtime must supply (libgbm);
 the publish mirror can read .gitignore; the build checks for our rendering
 
-Version 1.2.0 — Wednesday 23 December 2026
+Version 1.3.0 — Monday 28 December 2026
 GNU GPL v3
 """
 

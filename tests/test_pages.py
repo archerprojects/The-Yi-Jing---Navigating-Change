@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/test_pages.py — Every book page through the shared loader (audit B03, F01, F03, F04; Legge text)
 
-Version 1.2.0 — Wednesday 23 December 2026
+Version 1.3.0 — Monday 28 December 2026
 GNU GPL v3
 """
 
@@ -31,9 +31,19 @@ class TestPages(unittest.TestCase):
             self.assertNotRegex(html.replace(css, ""), re.compile(r"<link", re.I), path)
             with open(path, encoding="utf-8") as f:              # F03: on disk, each page links reader.css
                 links = re.findall(r"<link[^>]*>", f.read(), re.I)
-            if master:                                           # 1.1.5: every page is written
+            if master:
+                from hexheader import READINGS
+                hid = int(m.group(1))
+                self.assertEqual(html.count('class="hex-header"'), 1, path)
+                self.assertEqual(html.count('<svg'), 1, path)
+                self.assertEqual(re.findall(r'<th scope="col">([^<]+)</th>', html),
+                                 ["Figure", "Symbol", "Quality", "Action"], path)
+                self.assertEqual(re.findall(r'<td>([^<]+)</td>', html),
+                                 [str(hid), *READINGS[hid]], path)
+                self.assertIn('class="composition"', html, path)
                 self.assertEqual(links, [link.format("reader"), link.format("rendering")], path)
             else:
+                self.assertNotIn('class="hex-header"', html, path)
                 self.assertEqual(links, [link.format("reader")], path)
             self.assertNotIn("�", html, path)
             if path.endswith("_0.html") and 'class="title"' in html:

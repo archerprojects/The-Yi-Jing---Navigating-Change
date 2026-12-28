@@ -3,7 +3,7 @@
 The YiJing — Navigating Change
 tools/pack_check.py — check a translation pack against the rules in TRANSLATION_PACKS.md
 
-Version 1.2.0 — Wednesday 23 December 2026
+Version 1.3.0 — Monday 28 December 2026
 GNU GPL v3 or later
 
 Usage:

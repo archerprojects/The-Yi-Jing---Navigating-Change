@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 weighting.py — Factor weighting for the cast (no Qt; plain Python)
 
-Version 1.2.0 — Wednesday 23 December 2026
+Version 1.3.0 — Monday 28 December 2026
 GNU GPL v3
 
 With weighting off nothing here is used and the cast keeps the classical odds.
@@ -45,8 +45,8 @@ WEIGHT_DEFAULTS = {f[0]: f[4] for f in FACTORS}
 STRENGTHS = ("Subtle", "Moderate", "Strong")
 
 CLASSICAL = {
-    "yarrow": {6: 1/16, 7: 5/16, 8: 7/16, 9: 3/16},
-    "coin":   {6: 1/8,  7: 3/8,  8: 3/8,  9: 1/8},
+    "dice": {6: 1/16, 7: 5/16, 8: 7/16, 9: 3/16},   # two d4 → the yarrow-stalk odds, exact
+    "coin": {6: 1/8,  7: 3/8,  8: 3/8,  9: 1/8},
 }
 LINE_TYPES = (6, 7, 8, 9)
 # the four line types as stages of one cycle (fraction of a turn)
@@ -285,7 +285,7 @@ def compute(inputs, table, when=None):
 
     inputs: strength, slept (h), woke ("HH:MM"), light {type: [5 periods]},
             mood, weather [..], cycle_day, cycle_length, profile {..}.
-    Returns {"odds": {"yarrow": {6..9}, "coin": {6..9}}, "direction": {..},
+    Returns {"odds": {"dice": {6..9}, "coin": {6..9}}, "direction": {..},
              "state": s, "factors": {key: x}, "now": {..}}.
     """
     when = when or datetime.now().astimezone()
@@ -420,15 +420,3 @@ def coin_faces(rng, value):
     faces = [3] * threes + [2] * (3 - threes)
     rng.shuffle(faces)
     return faces
-
-def yarrow_plan(rng, value):
-    """Division outcomes (2 or 3 each) summing to the line value, chosen with the
-    classical chances of each division (first 3/4 for a 3, later 1/2)."""
-    patterns = [(a, b, c) for a in (2, 3) for b in (2, 3) for c in (2, 3) if a + b + c == value]
-    weights = [(0.75 if p[0] == 3 else 0.25) * 0.5 * 0.5 for p in patterns]
-    r = rng.random() * sum(weights); acc = 0.0
-    for p, w in zip(patterns, weights):
-        acc += w
-        if r < acc:
-            return list(p)
-    return list(patterns[-1])

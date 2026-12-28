@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/test_pack_tools.py — the translation pack tools (tools/pack_start.py, tools/pack_check.py)
 
-Version 1.2.0 — Wednesday 23 December 2026
+Version 1.3.0 — Monday 28 December 2026
 GNU GPL v3
 """
 

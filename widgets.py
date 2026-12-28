@@ -5,7 +5,7 @@ widgets.py — Shared widget classes and the book-page loader
 Imported by both yijing_main.py and journal.py.
 No circular dependencies.
 
-Version 1.2.0 — Wednesday 23 December 2026
+Version 1.3.0 — Monday 28 December 2026
 GNU GPL v3
 """
 
@@ -74,6 +74,9 @@ def book_page_html(path, book_dir, hex_id=None):
     name = os.path.basename(path)
     if hex_id is not None and (name == f"hex{hex_id}_0.html"
                                or (master and name.startswith(f"hex{hex_id}_"))):   # ours: every page
+        if master:
+            from hexheader import insert_header
+            return insert_header(page, hex_id)
         from hexfig import inject_hex_figure
         page = inject_hex_figure(page, hex_id, size=28)
     return page
