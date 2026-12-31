@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/test_odds.py — Classical odds of coins and dice; weighting limits; no location (audit C01, D01, D02, D04)
 
-Version 1.3.0 — Monday 28 December 2026
+Version 1.4.0 — Thursday 31 December 2026
 GNU GPL v3
 """
 

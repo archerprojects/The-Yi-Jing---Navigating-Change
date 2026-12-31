@@ -5,7 +5,7 @@ widgets.py — Shared widget classes and the book-page loader
 Imported by both yijing_main.py and journal.py.
 No circular dependencies.
 
-Version 1.3.0 — Monday 28 December 2026
+Version 1.4.0 — Thursday 31 December 2026
 GNU GPL v3
 """
 
@@ -15,6 +15,46 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWebEngineCore import QWebEngineSettings, QWebEngineNavigationRequest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QDesktopServices
+
+
+# ── Reader-tab purpose lines (shown at the top of each translation tab) ───────
+DESCRIPTIONS = {
+    "master":   "Intent-driven: the dated historical frames cleared away, "
+                "delivering each hexagram's meaning for your situation.",
+    "askyi":    "A faithful modern literal translation \u2014 the original "
+                "imagery, metaphors, names and settings kept intact.",
+    "wilhelm":  "The classical poetic and philosophical rendering, in the "
+                "received interpretive tradition.",
+    "legge":    "The Victorian scholarly translation, with its historical "
+                "names and commentary apparatus.",
+    "hatcher":  "A spare, word-by-word literal reading, close to the Chinese "
+                "line by line.",
+    "zhongwen": "The original Chinese: the Zhouyi judgments and line texts.",
+    "wings":    "The Ten Wings: the classical appendices and commentaries, "
+                "in Chinese with Legge's translation.",
+}
+
+# Attribution shown with the Ask Yi layer (CC BY 4.0 requires a visible credit).
+ASKYI_CREDIT = "The Ask Yi I Ching, translated by manpo (askyi.app), CC BY 4.0"
+
+# The same credit inside the page, so Export to PDF carries it; the links open in the user's browser.
+ASKYI_FOOTER = (
+    '<p class="askyi-credit" style="font-size:0.75em;color:#777777;margin-top:2.5em;">'
+    'The Ask Yi I Ching, translated by manpo '
+    '(<a href="https://askyi.app">askyi.app</a>), '
+    '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>\n')
+
+
+def tab_caption_html(author):
+    """Rich-text purpose caption for a reader tab; Ask Yi also shows its credit."""
+    purpose = DESCRIPTIONS.get(author, "")
+    if not purpose:
+        return ""
+    out = f"<span style='font-size:12px;color:#555555;'>{_html.escape(purpose)}</span>"
+    if author == "askyi":
+        out += ("<br><span style='font-size:11px;color:#777777;'>"
+                f"{_html.escape(ASKYI_CREDIT)}</span>")
+    return out
 
 
 def keep_window(owner, win):
@@ -53,7 +93,8 @@ def book_page_html(path, book_dir, hex_id=None):
     """A book page ready for setHtml: the legacy <LINK> tags stripped, reader.css
     injected (and rendering.css on the master rendering's pages), and the hexagram figure added to the title of an overview page
     (hex<N>_0.html; on the master rendering, every page) when hex_id is N. Pages are read as strict UTF-8: a damaged
-    page shows an error naming it instead of quietly changed text."""
+    page shows an error naming it instead of quietly changed text.
+    Ask Yi pages get their CC BY 4.0 credit as a footer."""
     if not os.path.exists(path):
         return _error_page("Page not found:", path)
     try:
@@ -71,6 +112,9 @@ def book_page_html(path, book_dir, hex_id=None):
     if master:                                              # the master rendering's own styles
         css += _reader_css(book_dir, "rendering.css")
     page = page.replace("</head>", f"<style>{css}</style></head>", 1)
+    if os.path.normpath(path).startswith(
+            os.path.normpath(os.path.join(book_dir, "en", "askyi")) + os.sep):
+        page = page.replace("</body>", ASKYI_FOOTER + "</body>", 1)   # CC BY 4.0 credit
     name = os.path.basename(path)
     if hex_id is not None and (name == f"hex{hex_id}_0.html"
                                or (master and name.startswith(f"hex{hex_id}_"))):   # ours: every page

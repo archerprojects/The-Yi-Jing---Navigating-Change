@@ -2,13 +2,13 @@
 The YiJing — Navigating Change
 tests/test_pages.py — Every book page through the shared loader (audit B03, F01, F03, F04; Legge text)
 
-Version 1.3.0 — Monday 28 December 2026
+Version 1.4.0 — Thursday 31 December 2026
 GNU GPL v3
 """
 
-import glob, os, re, tempfile, unittest
+import glob, html as htmllib, json, os, re, tempfile, unittest
 from _setup import APP_DIR
-from widgets import book_page_html
+from widgets import ASKYI_CREDIT, ASKYI_FOOTER, book_page_html
 
 BOOK = os.path.join(APP_DIR, "book")
 
@@ -70,6 +70,101 @@ class TestPages(unittest.TestCase):
                 self.assertTrue(os.path.exists(os.path.normpath(os.path.join(os.path.dirname(path), href))), href)
             self.assertNotIn("target=", page, path)                # opens in the same view
         self.assertEqual(written, 450)
+
+    def test_askyi_pages(self):
+        # 1.4.0: the Ask Yi reader (manpo, CC BY 4.0) — 450 pages, the full file set, text verbatim
+        askyi = os.path.join(BOOK, "en", "askyi")
+        for hid in range(1, 65):
+            names = [f"hex{hid}_{s}.html" for s in range(7)] + ([f"hex{hid}_all.html"] if hid in (1, 2) else [])
+            self.assertEqual(sorted(os.listdir(os.path.join(askyi, f"hex{hid}"))), sorted(names), hid)
+        self.assertEqual(len(glob.glob(os.path.join(askyi, "hex*", "*.html"))), 450)
+        # Ask Yi sits second in the reader, right after Navigating Change
+        from yijing_main import SOURCES
+        self.assertEqual(SOURCES[1], ("askyi", "askyi", "Ask Yi"))
+        # verbatim: manpo's wording is reproduced unedited, including the known 35.6 tangle
+        with open(os.path.join(askyi, "hex1", "hex1_0.html"), encoding="utf-8") as f:
+            self.assertIn("Supreme. Successful. Favorable. Steadfast.", f.read())
+        with open(os.path.join(askyi, "hex35", "hex35_6.html"), encoding="utf-8") as f:
+            self.assertIn("the divination is hard to read", f.read())
+
+    def test_askyi_pages_match_the_pinned_source(self):
+        # 1.4.0: the whole visible text of all 450 pages against manpo's data
+        def text(s):
+            return " ".join(htmllib.unescape(re.sub(r"<[^>]+>", "", s)).split())
+        with open(os.path.join(APP_DIR, "tools", "askyi_source", "iching.json"), encoding="utf-8") as f:
+            hexagrams = json.load(f)["hexagrams"]
+        checked = 0
+        for h in hexagrams:
+            n = h["number"]
+            head = (f"{h['name_zh']} {h['pinyin'][:1].upper()}{h['pinyin'][1:]} / {h['name']} "
+                    f"above: {h['upper_trigram_zh']} {h['upper_trigram']} "
+                    f"below: {h['lower_trigram_zh']} {h['lower_trigram']} ")
+            want = {"0": h["judgment"]}
+            for ln in h["lines"]:
+                want[str(ln["position"])] = f"{ln['label']}. {ln['text']}"
+            if h.get("all_lines"):
+                want["all"] = f"{h['all_lines']['label']}. {h['all_lines']['text']}"
+            for sec, body in want.items():
+                path = os.path.join(BOOK, "en", "askyi", f"hex{n}", f"hex{n}_{sec}.html")
+                with open(path, encoding="utf-8") as f:
+                    self.assertEqual(text(f.read().split("<body>")[1]), head + body, path)
+                checked += 1
+        self.assertEqual(checked, 450)
+
+    def test_every_name_is_in_the_heading_font(self):
+        # 1.4.0: hexagram and trigram names are drawn wholly in ChillZhuoKai, in every tab (no fallback, no blanks)
+        from PySide6.QtGui import QRawFont
+        from PySide6.QtWidgets import QApplication
+        self._app = QApplication.instance() or QApplication([])
+        font = QRawFont(os.path.join(APP_DIR, "chillzhuokai_yijing.ttf"), 20)
+        self.assertTrue(font.isValid())
+        names = {}
+        pages = glob.glob(os.path.join(BOOK, "en", "*", "hex*", "*.html"))
+        pages += glob.glob(os.path.join(APP_DIR, "content", "**", "*.html"), recursive=True)
+        for path in pages:
+            with open(path, encoding="utf-8") as f:
+                page = f.read()
+            drawn = re.findall(r'class="han"[^>]*>([^<]+)<', page)
+            drawn += re.findall(r'<p class="title">(.*?)</p>', page, re.S)
+            if os.path.basename(path).startswith("opening"):
+                drawn.append(page.split("<body>")[1])
+            for han in drawn:
+                for c in han:
+                    if ord(c) > 0x2E80:
+                        names.setdefault(c, path)
+        self.assertGreater(len(names), 64)
+        for c, path in names.items():
+            glyph = font.glyphIndexesForString(c)[0]
+            self.assertTrue(glyph and not font.pathForGlyph(glyph).isEmpty(), f"{c} in {path}")
+
+    def test_heading_font_name_and_licence(self):
+        # 1.4.0: the pages, the loaded font and the licence file agree
+        from PySide6.QtGui import QFontDatabase
+        from PySide6.QtWidgets import QApplication
+        self._app = QApplication.instance() or QApplication([])
+        fid = QFontDatabase.addApplicationFont(os.path.join(APP_DIR, "chillzhuokai_yijing.ttf"))
+        self.assertEqual(QFontDatabase.applicationFontFamilies(fid), ["ChillZhuoKai"])
+        with open(os.path.join(BOOK, "css", "reader.css"), encoding="utf-8") as f:
+            self.assertIn("'ChillZhuoKai'", f.read())
+        with open(os.path.join(APP_DIR, "licenses", "CHILLZHUOKAI-OFL.txt"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("SIL OPEN FONT LICENSE Version 1.1", text)
+        self.assertIn("The Yuji Project Authors", text)
+
+    def test_names_are_upright_in_every_tab(self):
+        with open(os.path.join(BOOK, "css", "reader.css"), encoding="utf-8") as f:
+            rule = re.search(r"^\.han\{(.*?)\}", f.read(), re.M | re.S).group(1)
+        self.assertIn("font-weight:normal;font-style:normal;", rule)
+
+    def test_askyi_credit_is_in_the_page(self):
+        # 1.4.0: Export to PDF prints the page, so the credit is in it — on Ask Yi pages only
+        self.assertEqual(re.sub(r"<[^>]+>", "", ASKYI_FOOTER).strip(), ASKYI_CREDIT)
+        self.assertIn('href="https://askyi.app"', ASKYI_FOOTER)
+        self.assertIn('href="https://creativecommons.org/licenses/by/4.0/"', ASKYI_FOOTER)
+        for path in glob.glob(os.path.join(BOOK, "en", "*", "hex*", "*.html")):
+            hid = int(re.search(r"hex(\d+)_", os.path.basename(path)).group(1))
+            ours = os.sep + os.path.join("en", "askyi") + os.sep in path
+            self.assertEqual(book_page_html(path, BOOK, hid).count(ASKYI_FOOTER), int(ours), path)
 
     def test_master_rendering_figure_on_every_page(self):
         # 1.1.4: in the reader, our rendering shows the hexagram figure on every page; the others on the overview

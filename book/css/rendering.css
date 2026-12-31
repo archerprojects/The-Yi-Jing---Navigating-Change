@@ -1,5 +1,5 @@
 /* The YiJing — Navigating Change
-   rendering.css — Version 1.3.0 — Monday 28 December 2026
+   rendering.css — Version 1.4.0 — Thursday 31 December 2026
    The master rendering's own pages (Study tab "Navigating Change"), added after reader.css:
    .zh for a full line of Chinese at the head of the Image, Oracle and Small Image;
    a.src for the source letter, large and bracketed, [B], the only attribution in the Commentary;
@@ -20,7 +20,7 @@ blockquote:has(.hex-header){margin-inline:0;padding:0;border:0;}
 .hex-header{gap:14px 22px;margin:18px 0 20px;color:#282522;}
 .hex-header>.hex-identity{flex:0 0 auto;}
 .hex-identity svg{margin:0!important;flex:0 0 auto;}
-.hex-identity .han{font-size:46pt;margin:0;line-height:1;}
+.hex-identity .han{font-size:54pt;margin:0;line-height:1;}
 .hex-identity .pinyin{font-size:20pt;}
 .hex-header table{border-collapse:collapse;text-align:center;line-height:1.2;
     flex:1 1 auto;max-width:100%;min-width:0;min-height:64px;}

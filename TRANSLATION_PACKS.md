@@ -1,6 +1,6 @@
 # The YiJing — Navigating Change: translation packs
 
-**Version 1.2.0 — Wednesday 23 December 2026**
+**Version 1.4.0 — Thursday 31 December 2026**
 
 How to make a translation pack: *Navigating Change* in another language. This file is the rule book for pack makers. The two tools it names are in the `tools/` folder of the app's source code, <https://github.com/archerprojects/The-Yi-Jing---Navigating-Change>, and need only Python 3.8 or later.
 
@@ -10,7 +10,7 @@ The mission of a pack is the mission of the book: distill the intent of each pas
 
 ## 1. What a pack is
 
-A translation pack is *Navigating Change* — the app's own book of the 64 hexagrams — in one more language: a folder of 450 pages and a short description file, `pack.json`. From version 1.3.0 the app adds an installed pack to the Study tab beside its own translations.
+A translation pack is *Navigating Change* — the app's own book of the 64 hexagrams — in one more language: a folder of 450 pages and a short description file, `pack.json`. In a later version the app will add an installed pack to the Study tab beside its own translations.
 
 A pack holds the book only. The app's menus and buttons stay in English.
 
@@ -86,7 +86,7 @@ The starter writes it; fill in every `FILL IN`. Every field is required.
 | `name` | the pack's name in its own language, shown on its tab |
 | `language` | a language code: `es`, `pt-BR`, `zh-Hant`, … |
 | `version` | the pack's own version, `1.0.0`; raise it with every release of the pack |
-| `min_app_version` | the oldest app that can read it: `1.3.0` |
+| `min_app_version` | the oldest app that can read it: `1.3.0` for now (see section 7) |
 | `date` | the date of this version, `YYYY-MM-DD` |
 | `author` | one name: the person who makes the pack and its declaration (§2). It must also appear in the `notice`. Helpers may be thanked in a README. |
 | `contact` | an address for corrections, or empty |
@@ -161,11 +161,11 @@ python3 tools/pack_check.py ../navigating-change-es --zip
 
 writes `navigating-change-es-1.0.0.zip`. Only a pack with no errors is zipped. The check ends by naming the author and the declaration, and the zip carries the author's name in its comment. This zip is what you give to others.
 
-## 7. Installing a pack (from version 1.3.0)
+## 7. Installing a pack (planned)
 
-App versions before 1.3.0 cannot read packs.
+The app cannot read packs yet, 1.4.0 included. The version that will is not settled; until it is, `min_app_version` stays `1.3.0` as the tools write it.
 
-From 1.3.0 (planned; the details may change before it is released): **Study ▸ Translation Packs… ▸ Add…**, and choose the zip. The app runs the same check before it installs anything, and refuses a pack with errors, saying why. An installed pack is kept in the app's data folder (`~/.local/share/yijing/packs/<id>/`), appears as a tab in the Study reader, and can be turned off or removed in the same window. Each pack shows its author, licence and sources, and is marked as not part of the app.
+Planned (the details may change before it is released): **Study ▸ Translation Packs… ▸ Add…**, and choose the zip. The app runs the same check before it installs anything, and refuses a pack with errors, saying why. An installed pack is kept in the app's data folder (`~/.var/app/io.archerprojects.YiJingNavigatingChange/data/packs/<id>/`), appears as a tab in the Study reader, and can be turned off or removed in the same window. Each pack shows its author, licence and sources, and is marked as not part of the app.
 
 ## 8. When *Navigating Change* changes
 
@@ -173,4 +173,4 @@ The book is revised from time to time. The checker always compares a pack with t
 
 ---
 
-*End of translation packs, version 1.1.6 — Monday 21 December 2026*
+*End of translation packs, version 1.4.0 — Thursday 31 December 2026*

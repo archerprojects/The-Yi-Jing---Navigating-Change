@@ -5,7 +5,7 @@ cast.py — Casting panel, coin and dice widgets
 Imported lazily by yijing_main.py — never at module level.
 LineWidget imported directly by HexDisplay.
 
-Version 1.3.0 — Monday 28 December 2026
+Version 1.4.0 — Thursday 31 December 2026
 GNU GPL v3
 """
 
@@ -13,7 +13,7 @@ import os, sys, re, base64, random, time, json, hashlib
 
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QPushButton,
-    QStackedWidget,
+    QStackedWidget, QSizePolicy,
 )
 from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtGui import QPainter, QPen, QColor, QPixmap
@@ -165,6 +165,16 @@ class CoinWidget(QLabel):
 # COIN CAST PANEL
 # ══════════════════════════════════════════════════════════════════════════════
 
+_INFO = (
+    "The ancient original method for casting relied on selecting yarrow stalks "
+    "to build the trigrams and finally the hexagrams. Modern methods have "
+    "incorporated three coins, tossed for each line, read as yin and yang and "
+    "summed to give the line and whether it is moving. Three coins fall eight "
+    "ways, split 1 : 3 : 3 : 1, so each moving line comes 1 time in 8 — a "
+    "simpler, even balance than the yarrow method. Cast a line to begin."
+)
+
+
 class _CoinCastPanel(QWidget):
     line_cast = Signal(int, int, list)
     cast_done = Signal()
@@ -223,7 +233,9 @@ class _CoinCastPanel(QWidget):
         vl.addLayout(grid)
 
         # Status
-        self._status = QLabel("Cast a line to begin")
+        self._status = QLabel(_INFO)
+        self._status.setWordWrap(True)
+        self._status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self._status.setStyleSheet("font-size:11px; color:#555555; background:transparent;")
         vl.addWidget(self._status)
 
@@ -267,7 +279,7 @@ class _CoinCastPanel(QWidget):
         self._btn_line.setVisible(True)
         self._btn_line.setEnabled(True)
         self._btn_all.setEnabled(True)
-        self._status.setText("Cast a line to begin")   # _btn_line stays connected from _build
+        self._status.setText(_INFO)   # _btn_line stays connected from _build
 
     def _cast_next_line(self):
         if self._animating or len(self._lines) >= 6:

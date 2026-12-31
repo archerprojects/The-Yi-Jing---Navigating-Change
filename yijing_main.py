@@ -1,17 +1,18 @@
 """
 The YiJing (I Ching) — Navigating Change
-Version 1.3.0 — Monday 28 December 2026
+Version 1.4.0 — Thursday 31 December 2026
 
 Python/PySide6 port of iching-0.2 by Jean Pierre Charalambos (2002).
 Coin casting engine from pyChing by Stephen M. Gava (1999-2006).
-Translations: Richard Wilhelm (1924), James Legge (1899).
+Translations: Wilhelm (1924), Legge (1899), Hatcher (2009), and
+The Ask Yi I Ching by manpo (Edition 2, CC BY 4.0).
 Port and redesign: rjv, 2026 — GNU GPL v3
 """
 
 # ── Application Identity ──────────────────────────────────────────────────────
 APP_NAME    = "The YiJing (I Ching) — Navigating Change"
-APP_VER     = "1.3.0"
-APP_DATE    = "2026-12-28"   # release date (metainfo); set to the publish date at publish
+APP_VER     = "1.4.0"
+APP_DATE    = "2026-12-31"   # release date (metainfo); set to the publish date at publish
 APP_DEV     = "archerprojects"
 APP_CONTACT = "archer.projects@proton.me"
 APP_ID      = "io.archerprojects.YiJingNavigatingChange"
@@ -20,6 +21,7 @@ APP_LICENSE = "GPL-3.0-or-later"
 # then the others to compare it with — in the cast reading and in Study alike
 SOURCES = [
     ("master",   "master",   "Navigating Change"),
+    ("askyi",    "askyi",    "Ask Yi"),
     ("wilhelm",  "wilhelm",  "Wilhelm"),
     ("legge",    "legge",    "Legge"),
     ("hatcher",  "hatcher",  "Hatcher"),
@@ -74,7 +76,7 @@ class HexModel(QObject):
         if not self.has_moving(): return None
         return HexModel(self.relating_lines()).hex_id()
 
-from widgets import ZoomView, keep_window, book_page_html
+from widgets import ZoomView, keep_window, book_page_html, tab_caption_html
 from journal import load_users, add_user, StoreError, store_warning, load_profile, save_profile
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -309,7 +311,14 @@ class BookBrowser(QWidget):
 
     def _build(self):
         vl=QVBoxLayout(self); vl.setContentsMargins(0,0,0,0); vl.setSpacing(4)
-        bar=QHBoxLayout(); bar.setContentsMargins(6,4,6,0)
+        barv=QVBoxLayout(); barv.setContentsMargins(6,4,6,0); barv.setSpacing(2)
+        cap=tab_caption_html(self._author)
+        self._purpose_lbl=QLabel(cap)
+        self._purpose_lbl.setTextFormat(Qt.RichText); self._purpose_lbl.setWordWrap(True)
+        self._purpose_lbl.setStyleSheet("background:transparent;")
+        self._purpose_lbl.setVisible(bool(cap))
+        barv.addWidget(self._purpose_lbl)
+        bar=QHBoxLayout(); bar.setContentsMargins(0,0,0,0)
         self._section_lbl=QLabel("")
         self._section_lbl.setStyleSheet("font-size:12px;color:#555555;background:transparent;")
         bar.addWidget(self._section_lbl); bar.addStretch()
@@ -319,7 +328,8 @@ class BookBrowser(QWidget):
         for label,delta in [("◀  Prev",-1),("Next  ▶",1)]:
             b=QPushButton(label); b.setStyleSheet(btn_style)
             b.clicked.connect(lambda _,d=delta: self._nav(d)); bar.addWidget(b)
-        self._bar_widget=QWidget(); self._bar_widget.setLayout(bar)
+        barv.addLayout(bar)
+        self._bar_widget=QWidget(); self._bar_widget.setLayout(barv)
         vl.addWidget(self._bar_widget)
         self.browser=ZoomView()
         self.browser.page().navigationRequested.connect(self._on_navigation)
@@ -960,8 +970,10 @@ class _CurrentPageStack(QStackedWidget):
         w = self.currentWidget()
         return w.sizeHint() if w else super().sizeHint()
     def minimumSizeHint(self):
+        # a page's own setMinimumWidth counts too: without it, wide system fonts
+        # made the form squeeze the user column and cut off its right-hand arrow
         w = self.currentWidget()
-        return w.minimumSizeHint() if w else super().minimumSizeHint()
+        return w.minimumSizeHint().expandedTo(w.minimumSize()) if w else super().minimumSizeHint()
 
 
 class MainWindow(QMainWindow):
@@ -1779,8 +1791,8 @@ def main():
     app.setWindowIcon(icon)
     _ukai_id=QFontDatabase.addApplicationFont(resource("ukai_yijing.ttf"))
     if _ukai_id<0: print("Warning: AR PL UKai CN font could not be loaded")
-    _aoyagi_id=QFontDatabase.addApplicationFont(resource("aoyagi_yijing.ttf"))
-    if _aoyagi_id<0: print("Warning: Aoyagi heading font could not be loaded")
+    _heading_id=QFontDatabase.addApplicationFont(resource("chillzhuokai_yijing.ttf"))
+    if _heading_id<0: print("Warning: ChillZhuoKai heading font could not be loaded")
     palette=QPalette()
     palette.setColor(QPalette.Window,QColor("#f8f8f6"))
     palette.setColor(QPalette.WindowText,QColor("#1a1a1a"))

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- The YiJing — Navigating Change · help.html — Version 1.3.0 — Monday 28 December 2026 -->
+<!-- The YiJing — Navigating Change · help.html — Version 1.4.0 — Thursday 31 December 2026 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7,8 +7,8 @@
 <style>
 
 @font-face {
-    font-family: 'aoyagireisyosimo2';
-    src: url('../aoyagi_yijing.ttf') format('truetype');
+    font-family: 'ChillZhuoKai';
+    src: url('../chillzhuokai_yijing.ttf') format('truetype');
     font-weight: normal; font-style: normal;
 }
 @font-face {
@@ -26,7 +26,7 @@ strong { font-weight:bold; }
 a     { color:#515150; }
 ul    { margin:0.5em 0 0.7em 0; padding-left:1.3em; }
 li    { margin:0.35em 0; }
-.han  { font-family:'aoyagireisyosimo2','AR PL UKai CN', serif; }
+.han  { font-family:'ChillZhuoKai','AR PL UKai CN', serif; font-weight:normal; font-style:normal; }
 .guide-title { color:#1a1a6a; font-size:1.6em; font-weight:bold;
         font-style:italic; text-align:center;
         margin-top:0.2em; margin-bottom:1.3em; display:block; }
@@ -45,7 +45,7 @@ table.w th { background:#eeeeec; }
 <span class="guide-title">User Guide <span class="han">易經</span></span>
 
 <h2>Getting Started — For first time users</h2>
-<p>Select <strong>+ New User</strong> to establish an alias and create a resident profile that will store journal entries of your casting history. Guests can enter without creating a profile, but those readings are not saved to a journal. To start a reading, use the &#9664; &#9654; arrows under <strong>Who is consulting?</strong> on the opening screen to pick a saved user or Guest. Filling in your profile (Journal &rarr; Profile) &mdash; date and time of birth, birth location, current location &mdash; gives each reading a richer, more personal frame: those details are captured and shown beside the reading in your journal. <span class="caps">NO INFORMATION IS SHARED OR SENT OUTSIDE THE APP.</span> Your profile and journal are stored as plain files in <code>~/.local/share/yijing</code>, readable only by your own account.</p>
+<p>Select <strong>+ New User</strong> to establish an alias and create a resident profile that will store journal entries of your casting history. Guests can enter without creating a profile, but those readings are not saved to a journal. To start a reading, use the &#9664; &#9654; arrows under <strong>Who is consulting?</strong> on the opening screen to pick a saved user or Guest. Filling in your profile (Journal &rarr; Profile) &mdash; date and time of birth, birth location, current location &mdash; gives each reading a richer, more personal frame: those details are captured and shown beside the reading in your journal. <span class="caps">NO INFORMATION IS SHARED OR SENT OUTSIDE THE APP.</span> Your profile and journal are stored as plain files in <code>~/.var/app/io.archerprojects.YiJingNavigatingChange/data</code>, readable only by your own account.</p>
 
 <h2>The Questions</h2>
 <p>Before the oracle opens you answer four things: your <strong>Question</strong>, a <strong>Purpose</strong> (pick any that fit), your <strong>Mood</strong> (pick one), and the day's <strong>Weather/conditions</strong> (pick any). The <strong>Proceed to the Oracle</strong> button stays locked until a user or Guest is selected <em>and</em> all four are answered &mdash; the casting controls are held until you've settled the question you're bringing. When the sixth line is cast, a journal entry records the reading and the moment.</p>
@@ -59,7 +59,7 @@ table.w th { background:#eeeeec; }
 <p>Switch methods freely <em>before</em> the first line; switching is blocked mid-cast (you'll be asked to finish first); once a reading is complete, choosing a method begins a new one.</p>
 
 <h2>Reading the Result</h2>
-<p>The hexagram assembles line by line; any changing lines produce the relating hexagram. Read it first in <strong>Navigating Change</strong>, the app&rsquo;s own book, and beside it in five sources &mdash; <strong>Wilhelm</strong>, <strong>Legge</strong>, <strong>Hatcher</strong>, <strong><span class="han">中文</span></strong>, and the <strong>Ten Wings / <span class="han">十翼</span></strong>.</p>
+<p>The hexagram assembles line by line; any changing lines produce the relating hexagram. Read it first in <strong>Navigating Change</strong>, the app&rsquo;s own book, and beside it in six sources &mdash; <strong>Ask Yi</strong>, <strong>Wilhelm</strong>, <strong>Legge</strong>, <strong>Hatcher</strong>, <strong><span class="han">中文</span></strong>, and the <strong>Ten Wings / <span class="han">十翼</span></strong>.</p>
 
 <h2>Study</h2>
 <p>The Study menu opens the texts to browse on their own.</p>
@@ -70,7 +70,7 @@ table.w th { background:#eeeeec; }
 <li><strong>Click</strong> &mdash; click any hexagram on the wheel to open it directly.</li>
 </ul>
 <p>Hovering over a hexagram shows its number, character, and name in the side panel.</p>
-<p>A hexagram opened from Study, the journal or a hexagram link opens full window in every translation, with <strong>Navigating Change</strong> first, as in the reading; the tabs beside it hold Wilhelm, Legge, Hatcher, <span class="han">中文</span> and the Ten Wings to compare it with. Each hexagram opens at its overview, then its line pages.</p>
+<p>A hexagram opened from Study, the journal or a hexagram link opens full window in every translation, with <strong>Navigating Change</strong> first, as in the reading; the tabs beside it hold Ask Yi, Wilhelm, Legge, Hatcher, <span class="han">中文</span> and the Ten Wings to compare it with. Each hexagram opens at its overview, then its line pages.</p>
 <p>Alongside the Wheel, Study holds the <strong>Ten Wings treatises</strong>, each on its own page &mdash; <span class="han">繫辭上</span> / <span class="han">繫辭下</span> (the Great Treatise, I and II), <span class="han">說卦</span> (Discussion of the Trigrams), <span class="han">序卦</span> (the Sequence of the Hexagrams), and <span class="han">雜卦</span> (the Hexagrams in Miscellaneous order) &mdash; and <strong>Trigram Lookup</strong>, where you choose an upper and a lower trigram and it identifies and opens the hexagram they form.</p>
 
 <h2 id="distillation">How Navigating Change is written</h2>
@@ -171,7 +171,7 @@ table.w th { background:#eeeeec; }
 <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7840133">Helfrich-Förster et al. 2021</a></p>
 
 <h2>The Journal</h2>
-<p>For profile users every completed reading is saved automatically &mdash; your question, purpose, mood and weather; the auto-captured moment (moon phase, date, time, location); and your profile context. For coin and dice casts the entry also keeps how each line fell &mdash; the three coin faces, or the two dice faces &mdash; shown under <strong>Cast</strong> in the entry&rsquo;s detail. In <strong>View Journal</strong> you can filter and search your entries, select one to see its full detail with the hexagram text in zoomable Navigating Change / Wilhelm / Legge / Hatcher panels, and right-click any entry to <strong>Read</strong> it in the reader, <strong>Edit</strong> it, or <strong>Delete</strong> it. Below each entry's detail, <strong>Save Reflection &amp; Tags</strong> adds your later thoughts to it. <strong>Profile</strong> lets you edit your details &mdash; and from a Guest session, create a profile; the reading you just cast is carried into it as its first entry. Finished readings export with <strong>Export to PDF</strong>.</p>
+<p>For profile users every completed reading is saved automatically &mdash; your question, purpose, mood and weather; the auto-captured moment (moon phase, date, time, location); and your profile context. For coin and dice casts the entry also keeps how each line fell &mdash; the three coin faces, or the two dice faces &mdash; shown under <strong>Cast</strong> in the entry&rsquo;s detail. In <strong>View Journal</strong> you can filter and search your entries, select one to see its full detail with the hexagram text in zoomable Navigating Change / Ask Yi / Wilhelm / Legge / Hatcher panels, and right-click any entry to <strong>Read</strong> it in the reader, <strong>Edit</strong> it, or <strong>Delete</strong> it. Below each entry's detail, <strong>Save Reflection &amp; Tags</strong> adds your later thoughts to it. <strong>Profile</strong> lets you edit your details &mdash; and from a Guest session, create a profile; the reading you just cast is carried into it as its first entry. Finished readings export with <strong>Export to PDF</strong>.</p>
 
 <h2>Keyboard Shortcuts</h2>
 <p>Ctrl+N &mdash; new reading &middot; Ctrl+S &mdash; export to PDF &middot; Ctrl+B or Esc &mdash; back to your reading &middot; Ctrl+Q &mdash; quit.</p>
@@ -179,6 +179,7 @@ table.w th { background:#eeeeec; }
 <h2>Privacy</h2>
 <div class="privacy">
 <p>Everything &mdash; profiles, journals, and readings &mdash; is stored only on your own machine. No information is shared or sent outside the app.</p>
+<p>If you uninstall the app, keep its data unless you want your profiles and journal deleted too: they are part of the app&rsquo;s data.</p>
 </div>
 
 </body>

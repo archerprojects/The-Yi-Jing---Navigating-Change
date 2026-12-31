@@ -3,7 +3,7 @@ The YiJing — Navigating Change
 tests/test_dice.py — The dice cast: two four-sided dice reproducing the classical
                      yarrow-stalk odds exactly (audit C01)
 
-Version 1.3.0 — Monday 28 December 2026
+Version 1.4.0 — Thursday 31 December 2026
 GNU GPL v3
 
 The point of the dice cast is that the shown roll IS the result, so most of these

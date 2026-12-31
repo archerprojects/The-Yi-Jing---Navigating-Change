@@ -1,11 +1,11 @@
 # The YiJing — Navigating Change: Third-party licences
 
-**Version 1.2.0 — Wednesday 23 December 2026**
+**Version 1.4.0 — Thursday 31 December 2026**
 
 This folder holds the licence texts and notices for the parts of the app that come
 from others. `build.sh` copies it into the Flatpak at
 `/app/share/licenses/io.archerprojects.YiJingNavigatingChange/`, together with the
-app's own `LICENSE` and the Aoyagi Reisho SIMO documents from `fonts/simo_docs/`.
+app's own `LICENSE`.
 
 The licence texts are copied word for word, so they carry no version stamp of
 their own. Their sources are given below.
@@ -17,7 +17,8 @@ their own. Their sources are given below.
 | Coin animation frames (`coin_images.py`) from pyChing | © 1999–2006 Stephen M. Gava | GPL-2.0-or-later, used here under GPL-3.0 | `LICENSE` |
 | iching-0.2, the program this app was ported from | © 2002 Jean Pierre Charalambos | GPL-2.0-or-later, used here under GPL-3.0 | `LICENSE` |
 | AR PL UKai CN font, subset (`ukai_yijing.ttf`) | © 1994–1999 Arphic Technology Co., Ltd.; modifications © 2003–2007 Arne Goetje | Arphic Public License | `ARPHIC-PUBLIC-LICENSE.txt`, `UKAI-SUBSET.md` |
-| 青柳隷書しも Aoyagi Reisho SIMO font, subset (`aoyagi_yijing.ttf`) | 青柳衡山 (Aoyagi Kōzan); digitised by SIMO | The author's terms, in Japanese | `simo_docs/usage_terms_ja.txt` (Shift-JIS, CP932), `simo_docs/font_notes_ja.pdf`, `simo_docs/font_notes_ja.doc` |
+| 寒蝉拙楷体 ChillZhuoKai font v1.300, subset (`chillzhuokai_yijing.ttf`) | © ChillZhuoKai 2026 (Warren2060); © 2021 The Yuji Project Authors (Kataoka Yuji 片岡佑之) | SIL Open Font License 1.1 | `CHILLZHUOKAI-OFL.txt` |
+| *The Ask Yi I Ching*, Edition 2 — the **Ask Yi** reader tab (`book/en/askyi/`) | © manpo (askyi.app) | CC BY 4.0 | `CC-BY-4.0.txt`, `ASK-YI-I-CHING.md` |
 
 ## Sources of the texts
 
@@ -28,8 +29,17 @@ their own. Their sources are given below.
   permissions on top of GPL-3.0, so both texts are included.
 - `ARPHIC-PUBLIC-LICENSE.txt`: copied from the licence field (name ID 13) of
   `ukai_yijing.ttf` itself.
-- `simo_docs/`: the documents distributed with the Aoyagi Reisho SIMO font,
-  unchanged.
+- `CHILLZHUOKAI-OFL.txt`: the font's copyright lines and the SIL Open Font License 1.1,
+  copied verbatim from `github.com/Warren2060/ChillZhuoKai`. The app's copy of the font
+  is cut down to the characters it shows and carries one family name, ChillZhuoKai;
+  no glyph was redrawn. It stays under the same licence.
+- `CC-BY-4.0.txt`: the Creative Commons Attribution 4.0 International legal code,
+  copied verbatim from `creativecommons.org/licenses/by/4.0/legalcode.txt`.
+- `ASK-YI-I-CHING.md`: this app's attribution and "changes made" notice for
+  *The Ask Yi I Ching* by manpo (the Ask Yi reader tab), as CC BY 4.0 requires.
+  The judgments and line texts are reproduced verbatim; only their presentation as
+  reader HTML was changed, as listed there. The pinned edition's provenance is
+  recorded there too.
 
 ## Not yet included
 

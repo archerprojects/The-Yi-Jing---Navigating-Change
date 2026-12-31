@@ -17,7 +17,7 @@ _paint_die is the one place a die is rendered — a solid honey-hardwood four-si
 pyramid with rounded edges and engraved pips. DieWidget spins it (rotation plus a
 face tumble) during a roll, then settles it on the drawn face.
 
-Version 1.3.0 — Monday 28 December 2026
+Version 1.4.0 — Thursday 31 December 2026
 GNU GPL v3
 """
 

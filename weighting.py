@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 weighting.py — Factor weighting for the cast (no Qt; plain Python)
 
-Version 1.3.0 — Monday 28 December 2026
+Version 1.4.0 — Thursday 31 December 2026
 GNU GPL v3
 
 With weighting off nothing here is used and the cast keeps the classical odds.

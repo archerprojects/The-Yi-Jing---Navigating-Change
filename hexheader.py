@@ -1,4 +1,4 @@
-"""Navigating Change — reader headings, version 1.3.0, Monday 28 December 2026."""
+"""Navigating Change — reader headings, version 1.4.0, Thursday 31 December 2026."""
 
 import re
 from html import escape

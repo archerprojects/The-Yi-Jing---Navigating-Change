@@ -1,6 +1,6 @@
 """
 The YiJing — Navigating Change
-journal.py — Version 1.3.0 — Monday 28 December 2026
+journal.py — Version 1.4.0 — Thursday 31 December 2026
 GNU GPL v3
 """
 
@@ -798,8 +798,9 @@ class JournalView(QWidget):
         tab_bar.setContentsMargins(8, 4, 8, 0)
         tab_bar.setSpacing(4)
         self._trans_btns = {}
-        for author, label in (("master", "Navigating Change"), ("wilhelm", "Wilhelm"),
-                              ("legge", "Legge"), ("hatcher", "Hatcher")):
+        for author, label in (("master", "Navigating Change"), ("askyi", "Ask Yi"),
+                              ("wilhelm", "Wilhelm"), ("legge", "Legge"),
+                              ("hatcher", "Hatcher")):
             btn = QPushButton(label)
             btn.setCheckable(True)
             btn.setStyleSheet(self._BTN_STYLE)
@@ -809,6 +810,14 @@ class JournalView(QWidget):
             self._trans_btns[author] = btn
         tab_bar.addStretch()
         bv.addLayout(tab_bar)
+
+        from widgets import tab_caption_html
+        self._trans_caption = QLabel("")
+        self._trans_caption.setTextFormat(Qt.RichText)
+        self._trans_caption.setWordWrap(True)
+        self._trans_caption.setContentsMargins(8, 0, 8, 4)
+        self._trans_caption.setText(tab_caption_html("master"))
+        bv.addWidget(self._trans_caption)
 
         self._trans_view = ZoomView()
         self._trans_view.page().navigationRequested.connect(
@@ -1177,6 +1186,8 @@ class JournalView(QWidget):
         self._current_author = author
         for a, btn in self._trans_btns.items():
             btn.setChecked(a == author)
+        from widgets import tab_caption_html
+        self._trans_caption.setText(tab_caption_html(author))
         if self._current_hex is None:
             return
         hid  = self._current_hex

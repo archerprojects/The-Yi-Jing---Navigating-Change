@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 # ══════════════════════════════════════════════════════════════════════════════
 # The YiJing (I Ching) — Navigating Change — PyInstaller spec
-# Version 1.3.0 — Monday 28 December 2026
+# Version 1.4.0 — Thursday 31 December 2026
 # build.sh step 1 runs: pyinstaller --noconfirm YiJingNavigatingChange.spec
 # Same options build.sh used to pass on the command line, plus one exclusion:
 # libgbm.so.1 is NOT packed. Inside the Flatpak, a copy taken from the build host
@@ -19,7 +19,7 @@ a = Analysis(
     ['yijing_main.py'],
     pathex=[],
     binaries=[],
-    datas=[('book', 'book'), ('content', 'content'), ('opening_image.png', '.'), ('ukai_yijing.ttf', '.'), ('aoyagi_yijing.ttf', '.'), ('coin_images.py', '.'), ('dice_animation.py', '.'), ('dice.py', '.'), ('icon_64.png', '.'), ('icon_128.png', '.'), ('icon_256.png', '.')],
+    datas=[('book', 'book'), ('content', 'content'), ('opening_image.png', '.'), ('ukai_yijing.ttf', '.'), ('chillzhuokai_yijing.ttf', '.'), ('coin_images.py', '.'), ('dice_animation.py', '.'), ('dice.py', '.'), ('icon_64.png', '.'), ('icon_128.png', '.'), ('icon_256.png', '.')],
     hiddenimports=['weighting', 'PySide6.QtPrintSupport', 'PySide6.QtWebEngineWidgets', 'PySide6.QtWebEngineCore', 'PySide6.QtWebChannel'],
     hookspath=[],
     hooksconfig={},

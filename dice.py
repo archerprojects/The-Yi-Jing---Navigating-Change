@@ -3,7 +3,7 @@ The YiJing — Navigating Change
 dice.py — the cast by dice: an honest, reproducible stand-in for the yarrow
           stalks (no Qt; plain Python)
 
-Version 1.3.0 — Monday 28 December 2026
+Version 1.4.0 — Thursday 31 December 2026
 GNU GPL v3
 
 Why dice. The yarrow-stalk animation draws the line first and then shows

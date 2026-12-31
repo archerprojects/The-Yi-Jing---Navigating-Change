@@ -2,7 +2,7 @@
 The YiJing — Navigating Change
 tests/test_gui.py — Off-screen checks of the main window and journal (audit B04, B06, E04)
 
-Version 1.3.0 — Monday 28 December 2026
+Version 1.4.0 — Thursday 31 December 2026
 GNU GPL v3
 """
 
@@ -42,6 +42,15 @@ class TestSoftwareSwitch(unittest.TestCase):
 
 
 class TestMainWindow(unittest.TestCase):
+    def test_page_keeps_its_minimum_width(self):
+        """Wide system fonts must not squeeze the opening screen's user column."""
+        from PySide6.QtWidgets import QWidget
+        import yijing_main
+        stack = yijing_main._CurrentPageStack()
+        page = QWidget(); page.setMinimumWidth(250)
+        stack.addWidget(page)
+        self.assertGreaterEqual(stack.minimumSizeHint().width(), 250)
+
     def test_model_refuses_bad_lines(self):
         from yijing_main import HexModel
         m = HexModel()
@@ -118,9 +127,9 @@ class TestMainWindow(unittest.TestCase):
             j.add_user("rob")
             v = j.JournalView("rob")
             v._current_hex = 1
-            # 1.2.0: the panel opens on Navigating Change, then Wilhelm, Legge, Hatcher
+            # 1.4.0: the panel opens on Navigating Change, then Ask Yi, Wilhelm, Legge, Hatcher
             self.assertEqual(v._current_author, "master")
-            self.assertEqual(list(v._trans_btns), ["master", "wilhelm", "legge", "hatcher"])
+            self.assertEqual(list(v._trans_btns), ["master", "askyi", "wilhelm", "legge", "hatcher"])
             self.assertEqual(v._trans_btns["master"].text(), "Navigating Change")
             opened = []
             v._load_trans_file = opened.append

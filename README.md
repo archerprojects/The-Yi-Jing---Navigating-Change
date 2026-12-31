@@ -1,11 +1,11 @@
 # The YiJing (I Ching) — Navigating Change
 
 A desktop oracle for consulting the YiJing (I Ching) — 易經, "The Book of Changes" —
-Cast a hexagram by coin or dice, read it across three classic translations and
+Cast a hexagram by coin or dice, read it across four translations and
 the app's own book, *Navigating Change*, and keep a private reading journal — all in one
 offline Linux application.
 
-**Version:** 1.3.0 — Monday 28 December 2026
+**Version:** 1.4.0 — Thursday 31 December 2026
 **Flatpak ID:** `io.archerprojects.YiJingNavigatingChange`
 **Platform:** Linux (Flatpak) · x86_64 · tested on X11; Wayland is enabled but not yet tested
 **Developer:** archerprojects — <archer.projects@proton.me> · GitHub [@archerprojects](https://github.com/archerprojects)
@@ -47,10 +47,11 @@ How it is distilled is in [`DISTILLATION.md`](DISTILLATION.md).
   present-day language: for each hexagram and line, the Chinese, the Image, the Oracle with a
   distilled line that drives home its intent, the Small Image, a Reading, and a Commentary
   that shows the evidence, every source cited by letter and opening its own page. It opens
-  first in every reading, in Study and in the journal, beside Wilhelm, Legge, Hatcher, 中文 and
+  first in every reading, in Study and in the journal, beside Ask Yi, Wilhelm, Legge, Hatcher, 中文 and
   the Ten Wings to compare it with.
   How it is written is in [`DISTILLATION.md`](DISTILLATION.md).
-- **Five reading sources beside it.** Richard Wilhelm (in our own English rendering of his
+- **Six reading sources beside it.** *The Ask Yi I Ching* by manpo (a faithful modern
+  literal translation, CC BY 4.0), Richard Wilhelm (in our own English rendering of his
   German), James Legge, and Bradford Hatcher — plus the original Chinese text (中文)
   of the Zhouyi and the Ten Wings (十翼) commentaries in Chinese with Legge's
   translation — switchable per reading, with a full book reader panel.
@@ -81,6 +82,10 @@ How it is distilled is in [`DISTILLATION.md`](DISTILLATION.md).
 *A new coin cast, ready to begin:*
 
 ![Casting screen](screenshots/casting.jpg)
+
+*The same screen set to cast by dice:*
+
+![Casting by dice](screenshots/casting_dice.jpg)
 
 *A completed reading, opening in Navigating Change — Hexagram 15 (謙 Qiān, Modesty)
 with four moving lines, changing to Hexagram 41 (損 Sǔn, Decrease):*
@@ -128,15 +133,26 @@ sudo flatpak install -y --reinstall "$(ls -t ~/Downloads/YiJingNavigatingChange-
 flatpak run io.archerprojects.YiJingNavigatingChange
 ```
 
+**4. Chinese text (optional).** The hexagram names and the main Chinese lines in Navigating Change use fonts that come packaged with the app. The remaining Chinese glyphs, in the 中文 and Ten Wings tabs and in the commentaries, use the installed Chinese font set from your computer. If these characters do not show, you will need to install a Chinese font set and restart the app. We recommend Hanazono. On Linux Mint, Ubuntu or Debian:
+
+```bash
+sudo apt install fonts-hanazono
+```
+
 ### Update
 
 Download the new `.flatpak` from the latest release and paste the step 2 command again.
 It replaces the installed copy. Your profiles and journal are kept: they
-live in `~/.local/share/yijing/` (or `$XDG_DATA_HOME/yijing/` if you set `XDG_DATA_HOME`),
-outside the app, and installing never touches them. The app can see only that folder,
-not the rest of your home folder; Export to PDF saves through your desktop's own Save dialog.
-If you set `XDG_DATA_HOME` after using 1.1.0, the app moves your data there once, on its
-first start, and tells you.
+live in the app's own data folder, `~/.var/app/io.archerprojects.YiJingNavigatingChange/data/`, and
+installing never touches them. If you uninstall the app, don't choose to delete its data
+(`--delete-data`) unless you want your journal deleted too.
+
+Coming from 1.2.0 or earlier, the app moves your data there from `~/.local/share/yijing/`
+on its first start, and tells you. If you had set `XDG_DATA_HOME`, move your `yijing` folder
+from there to `~/.local/share/yijing/` before that first start.
+
+Apart from its own folder, the app can see only that old one, not the rest of your home
+folder; Export to PDF saves through your desktop's own Save dialog.
 If it says "This version … is already installed", you already have the latest release.
 
 ### If you installed an earlier copy with `--user`
@@ -207,13 +223,12 @@ stored locally per profile.
 The following assets are bundled into the Flatpak at build time and are **required to
 build a working application**:
 
-- `book/`, `content/` — reader sources (Navigating Change, Wilhelm, Legge, Hatcher, 中文,
+- `book/`, `content/` — reader sources (Navigating Change, Ask Yi, Wilhelm, Legge, Hatcher, 中文,
   Ten Wings),
   the reader stylesheet, and study content
 - `opening_image.png` — artwork
 - `ukai_yijing.ttf` — AR PL UKai CN subset (CJK body text)
-- `aoyagi_yijing.ttf` — Aoyagi Reisho SIMO subset (clerical-script headings); its
-  author's distribution documents accompany it and must remain in the repository
+- `chillzhuokai_yijing.ttf` — ChillZhuoKai subset (hexagram names and Chinese headings)
 - `icon_64.png`, `icon_128.png`, `icon_256.png` — application icons
 
 > **Note for contributors:** assets live alongside the source in this repository.
@@ -223,23 +238,21 @@ build a working application**:
 
 ### Font subset
 
-`aoyagi_yijing.ttf` is a subset of 青柳隷書しも (Aoyagi Reisho SIMO) v2.02, which covers
-JIS X 0208 only. Several characters the app needs are outside JIS, and the full font maps
-them to blank glyphs, so they were composed from SIMO's own glyphs. Each part keeps
-SIMO's strokes; only scale and position change (units of 1024 per em).
+`chillzhuokai_yijing.ttf` is a subset of 寒蝉拙楷体 (ChillZhuoKai) v1.300, with only the
+characters the app draws in it: the hexagram and trigram names, the Ten Wings headings,
+and the Chinese on the opening, Help and About pages. No glyph is redrawn. The font's
+simplified characters were generated by its author with zi2zi-JiT, in the style of Yuji Syuku.
 
-| Glyph | Built from |
-|---|---|
-| 說 | 言 from SIMO 説 + 兌 from SIMO 兌 (sx 0.700, sy 1.079) |
-| 姤 | 女 cut from SIMO 好 + 后, fitted to 好's right-hand box (sx 0.581, sy 1.032) |
-| 嗑 | 口 cut from SIMO 噬 + 盍, fitted to 噬's right-hand box (sx 0.811, sy 0.947) |
-| 睽 | 目 cut from SIMO 睦 + 癸, fitted to 睦's right-hand box (sx 0.714, sy 1.084) |
-| 繫 | 車 + 凵 (forming 𨊥), 殳 and 糸, each a whole SIMO glyph placed in the traditional ⿱𣪠糸 layout |
+If a page gains a new name or heading, make the subset again from the
+[full font](https://github.com/Warren2060/ChillZhuoKai/releases/tag/v1.300):
 
-If the subset is ever regenerated from the full font, these glyphs must be carried over;
-a plain subset brings back blank glyphs for 姤 嗑 睽 繫. After any change to the font, its
-vertical metrics (`vmtx`) must cover every glyph, and the file must pass the OpenType
-Sanitizer (`python -m ots aoyagi_yijing.ttf`); QtWebEngine rejects a font that fails it.
+```sh
+python tools/make_heading_font.py ChillZhuoKai_R.ttf
+python -m ots chillzhuokai_yijing.ttf
+```
+
+The first command needs fontTools, the second the OpenType Sanitizer; QtWebEngine
+rejects a font that fails it.
 
 ---
 
@@ -310,7 +323,7 @@ python3 tools/pack_start.py es ../navigating-change-es --author "Your Name"
 python3 tools/pack_check.py ../navigating-change-es --zip
 ```
 
-The app reads packs from version 1.3.0.
+The app does not read packs yet; that is planned for a later version.
 
 ---
 
@@ -319,7 +332,8 @@ The app reads packs from version 1.3.0.
 *The YiJing — Navigating Change* is a Python/PySide6 reimagining that builds on
 earlier free-software work and public-domain scholarship. It is released under the
 **GNU General Public License, version 3 or later** (GPL-3.0-or-later). The full
-licence text is in [`LICENSE`](LICENSE).
+licence text is in [`LICENSE`](LICENSE). Third-party texts and fonts keep their own
+licences; *The Ask Yi I Ching* is CC BY 4.0.
 
 | Contributor | Work | Licence / status |
 |---|---|---|
@@ -329,8 +343,9 @@ licence text is in [`LICENSE`](LICENSE).
 | — | English rendering of Wilhelm's *I Ging*, translated for this app from the 1924 German (2026): a machine-assisted draft, reviewed against the German | GPL-3.0-or-later |
 | James Legge | *The Yî King*, Sacred Books of the East vol. XVI (Oxford: Clarendon Press, 1882; 2nd ed. 1899), including the Ten Wings appendixes | Public domain |
 | Bradford Hatcher | *The Book of Changes: Yijing, Word by Word*, vols. 1–2 (hermetica.info, 2009) | © 2009 Bradford Hatcher (d. 2020); published free of charge. The author licenses redistribution of intact files bearing the copyright notice; this app re-sets his text as HTML with tone-marked Pinyin and recorded corrections, a form that license does not expressly cover. |
+| manpo | *The Ask Yi I Ching*, Edition 2 (askyi.app, 2026) — the Ask Yi reader tab | © manpo; CC BY 4.0; judgments and line texts verbatim, re-set as reader HTML (changes listed in `licenses/ASK-YI-I-CHING.md`); pinned snapshot (Zenodo DOI 10.5281/zenodo.24358846) |
 | Arphic Technology; Arne Goetje | AR PL UKai CN font (modifications © 2003–2007 Arne Goetje) | Arphic Public License |
-| 青柳衡山 (Aoyagi Kōzan) / SIMO | Aoyagi Reisho SIMO font (headings) | Free for any use (author's terms; docs bundled in `fonts/simo_docs/`) |
+| Warren2060; Kataoka Yuji (片岡佑之) and The Yuji Project Authors | 寒蝉拙楷体 ChillZhuoKai font, extended from Yuji Syuku (hexagram names and headings; subset) | © ChillZhuoKai 2026; © 2021 The Yuji Project Authors; SIL Open Font License 1.1 (`licenses/CHILLZHUOKAI-OFL.txt`) |
 | — | Zhouyi base text, 卦辭/爻辭 (Chinese Wikisource & ctext.org, pulled 2026-06) | Public domain |
 | — | Ten Wings 十翼, Chinese text (ctext.org, pulled 2026-06) | Public domain |
 | — | *Navigating Change*, the app's own book of the 64 hexagrams, distilled from the sources (2026) | GPL-3.0-or-later |
